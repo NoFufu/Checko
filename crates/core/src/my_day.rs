@@ -38,6 +38,7 @@ pub fn my_day_tasks(tasks: &[Task], today: NaiveDate) -> Vec<&Task> {
         .into_iter()
         .filter(|t| t.in_my_day(today))
         .collect();
+    crate::sort_manual(&mut v);
     v.extend(
         tasks
             .iter()

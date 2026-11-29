@@ -8,6 +8,7 @@ use leptos_router::hooks::use_query_map;
 use crate::components::{
     area_filter::AreaFilter,
     icon::{Glyph, Icon},
+    sortable,
     task_form::TaskForm,
     task_item::TaskItem,
     topbar::Topbar,
@@ -181,11 +182,16 @@ pub fn TasksPage() -> impl IntoView {
                                 when=move || !my_day().is_empty()
                                 fallback=|| view! { <p class="empty-line px-3">"Dein Tag ist noch leer. Nimm unten Vorschläge dazu oder öffne eine Aufgabe und tippe „Zu Mein Tag“."</p> }
                             >
-                                <ul class="task-list">
+                                <ul
+                                    class="task-list"
+                                    data-sortable=""
+                                    on:dragover=sortable::on_dragover
+                                    on:drop=move |e| sortable::on_drop(e, store)
+                                >
                                     <For
                                         each=my_day
                                         key=|t| (t.meta.id, t.meta.updated_at)
-                                        children=move |t| view! { <TaskItem task=t /> }
+                                        children=move |t| view! { <TaskItem task=t sortable=true /> }
                                     />
                                 </ul>
                             </Show>
@@ -283,11 +289,19 @@ pub fn TasksPage() -> impl IntoView {
                                 view! { <p class="empty-line px-3">{text}</p> }
                             }
                         >
-                            <ul class="task-list">
+                            <ul
+                                class="task-list"
+                                data-sortable=move || (view_tab.get() == View::Open).then_some("")
+                                on:dragover=sortable::on_dragover
+                                on:drop=move |e| sortable::on_drop(e, store)
+                            >
                                 <For
                                     each=list
                                     key=|t| (t.meta.id, t.meta.updated_at)
-                                    children=move |t| view! { <TaskItem task=t trash=view_tab.get_untracked() == View::Trash /> }
+                                    children=move |t| {
+                                        let tab = view_tab.get_untracked();
+                                        view! { <TaskItem task=t trash=tab == View::Trash sortable=tab == View::Open /> }
+                                    }
                                 />
                             </ul>
                         </Show>

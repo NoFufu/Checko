@@ -12,6 +12,7 @@ pub mod logo;
 pub mod mascot;
 pub mod quick_add;
 pub mod sidebar;
+pub mod sortable;
 #[allow(dead_code)]
 pub mod spotlight_card;
 pub mod task_detail;

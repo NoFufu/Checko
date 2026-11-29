@@ -436,6 +436,16 @@ kbd { font: inherit; font-size: 0.72rem; font-weight: 600; color: var(--muted); 
 .cat-chip .area-dot { width: 0.45rem; height: 0.45rem; }
 .meta-item.all-done { color: var(--icon-accent); }
 .task-row[draggable="true"] { cursor: grab; }
+
+/* own order: drop line, grip, row lifted by a finger */
+.task-row.drop-before { box-shadow: inset 0 3px 0 var(--green); }
+.task-row.drop-after { box-shadow: inset 0 -3px 0 var(--green); }
+.row-grip { cursor: grab; touch-action: none; }
+.task-row.lifting {
+  z-index: 20; background: var(--panel); border-radius: 0.6rem; opacity: 0.96;
+  box-shadow: 0 14px 30px -12px rgb(0 0 0 / 0.4); transition: none; cursor: grabbing;
+}
+@media (pointer: coarse) { .row-grip { width: 2.5rem; height: 2.5rem; } }
 .task-row.selected { background: var(--panel-soft); box-shadow: inset 3px 0 0 var(--green); }
 .task-title { cursor: pointer; }
 .task-title:hover { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }

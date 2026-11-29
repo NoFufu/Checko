@@ -206,6 +206,42 @@ async function main() {
       await page.locator('.segment', { hasText: 'Offen' }).click();
     });
 
+    await flow('Aufgaben: Reihenfolge per Ziehen und Pfeiltasten', async () => {
+      await nav(page, 'Aufgaben');
+      const input = page.locator('.task-form input').first();
+      for (const t of ['Reihe Alpha', 'Reihe Beta', 'Reihe Gamma']) {
+        await input.fill(t);
+        await input.press('Enter');
+        await page.waitForTimeout(150);
+      }
+      await page.locator('.segment', { hasText: 'Offen' }).click();
+      const list = page.locator('.task-col').first();
+      const order = async () => (await list.locator('.task-row .task-title').allInnerTexts()).filter((t) => t.startsWith('Reihe'));
+      expect((await order()).length === 3, 'Testaufgaben fehlen');
+      // Maus: erste Zeile unter die letzte ziehen
+      const rows = list.locator('.task-row', { hasText: 'Reihe' });
+      const first = rows.first();
+      const last = rows.last();
+      const firstTitle = await first.locator('.task-title').innerText();
+      const box = await last.boundingBox();
+      await first.dragTo(last, { targetPosition: { x: 80, y: box.height - 4 } });
+      await page.waitForTimeout(250);
+      const afterDrag = await order();
+      expect(afterDrag[2] === firstTitle, `Ziehen: ${afterDrag.join(', ')}`);
+      // Pfeiltasten am Griff: letzte Zeile wieder nach oben
+      const grip = list.locator('.task-row', { hasText: firstTitle }).locator('.row-grip');
+      await grip.focus();
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(250);
+      const afterKey = await order();
+      expect(afterKey[1] === firstTitle, `Pfeiltaste: ${afterKey.join(', ')}`);
+      // bleibt nach dem Neuladen erhalten
+      await page.reload();
+      await page.locator('.task-row').first().waitFor();
+      const afterReload = await order();
+      expect(afterReload.join() === afterKey.join(), `Neuladen: ${afterReload.join(', ')}`);
+    });
+
     await flow('Kalender: Doppelklick legt Eintrag an', async () => {
       await nav(page, 'Kalender');
       await page.locator('.cal-day').nth(17).dblclick();

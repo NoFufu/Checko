@@ -103,6 +103,10 @@ pub struct Task {
     /// Day the task was added to "Mein Tag" (only counts on that day).
     #[serde(default)]
     pub my_day: Option<NaiveDate>,
+    /// Own position in lists (set by dragging). `None` = never moved, listed first
+    /// in the default order; moved tasks follow, sorted by this number.
+    #[serde(default)]
+    pub order: Option<f64>,
 }
 
 impl Task {
@@ -127,6 +131,7 @@ impl Task {
             appointment: None,
             remind: None,
             my_day: None,
+            order: None,
         }
     }
 }

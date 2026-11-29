@@ -407,6 +407,13 @@ impl Store {
         });
     }
 
+    /// Put a task before/after another one in a list (own order, see `checko_core::move_task`).
+    pub fn move_task(&self, visible: Vec<Uuid>, moving: Uuid, target: Uuid, after: bool) {
+        self.tasks.update(|ts| {
+            checko_core::move_task(ts, &visible, moving, target, after, now());
+        });
+    }
+
     pub fn set_priority(&self, id: Uuid, p: Priority) {
         self.edit(id, |t| {
             t.priority = p;

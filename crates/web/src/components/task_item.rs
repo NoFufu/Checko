@@ -5,6 +5,7 @@ use leptos::prelude::*;
 use leptos_router::hooks::use_navigate;
 
 use super::icon::{Glyph, Icon};
+use super::sortable;
 use crate::store::Store;
 use crate::time::{due_label, today};
 use crate::ui::{area_color, priority_class, priority_name};
@@ -49,11 +50,17 @@ pub fn CategoryChip(name: String) -> impl IntoView {
 
 /// One task row. Click opens the detail panel; drag it onto a category or
 /// "Heute" in the sidebar. `trash` switches the actions to restore / delete.
+/// `sortable` adds the grip and lets the row be moved within its list.
 #[component]
-pub fn TaskItem(task: Task, #[prop(optional)] trash: bool) -> impl IntoView {
+pub fn TaskItem(
+    task: Task,
+    #[prop(optional)] trash: bool,
+    #[prop(optional)] sortable: bool,
+) -> impl IntoView {
     let store = Store::get();
     let id = task.meta.id;
     let done = task.status == TaskStatus::Done;
+    let sortable = sortable && !trash && !done;
     let priority = task.priority;
     let today = today();
     let overdue = task.is_overdue(today);
@@ -93,8 +100,15 @@ pub fn TaskItem(task: Task, #[prop(optional)] trash: bool) -> impl IntoView {
     let repeat = task.recurrence.map(|r| r.label());
     let reminder = task.remind.is_some();
     let title = task.title.clone();
+    let grip_label = format!(
+        "Reihenfolge ändern: „{}“. Pfeiltaste hoch oder runter.",
+        task.title
+    );
 
     let on_drag = move |e: leptos::ev::DragEvent| {
+        if sortable {
+            sortable::start_drag(id);
+        }
         if let Some(dt) = e.data_transfer() {
             let _ = dt.set_data(DRAG_TYPE, &id.to_string());
             let _ = dt.set_data("text/plain", &id.to_string());
@@ -110,7 +124,9 @@ pub fn TaskItem(task: Task, #[prop(optional)] trash: bool) -> impl IntoView {
             class:checking=move || checking.get()
             class:selected=move || store.detail.get() == Some(id)
             draggable=(!trash && crate::ui::fine_pointer()).then_some("true")
+            data-id=sortable.then(|| id.to_string())
             on:dragstart=on_drag
+            on:dragend=move |_| sortable::end_drag()
             on:click=move |_| if !trash { store.detail.set(Some(id)) }
         >
             {(!trash).then(|| view! {
@@ -193,6 +209,28 @@ pub fn TaskItem(task: Task, #[prop(optional)] trash: bool) -> impl IntoView {
                         .into_any()
                 } else {
                     view! {
+                        {sortable.then(|| view! {
+                            <button
+                                type="button"
+                                class="row-btn row-grip"
+                                title="Ziehen zum Sortieren (oder Pfeiltasten)"
+                                aria-label=grip_label.clone()
+                                on:click=move |e| e.stop_propagation()
+                                on:keydown=move |e| sortable::grip_key(e, id, store)
+                                on:pointerdown=sortable::grip_down
+                                on:pointermove=sortable::grip_move
+                                on:pointerup=move |e| sortable::grip_up(e, store)
+                                on:pointercancel=sortable::grip_cancel
+                            >
+                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                    <g fill="currentColor">
+                                        <circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" />
+                                        <circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" />
+                                        <circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" />
+                                    </g>
+                                </svg>
+                            </button>
+                        })}
                         <button
                             type="button"
                             class=priority_class(priority)

@@ -312,12 +312,96 @@ pub fn open_appointments<'a>(tasks: &'a [Task], area: Option<&str>) -> Vec<&'a T
     v
 }
 
-/// Open to-dos (everything open that is not an appointment).
+/// Open to-dos (everything open that is not an appointment). Tasks that were
+/// moved by hand come last, in their own order (see [`move_task`]).
 pub fn open_todos<'a>(tasks: &'a [Task], area: Option<&str>) -> Vec<&'a Task> {
-    open_tasks(tasks, area)
+    let mut v: Vec<_> = open_tasks(tasks, area)
         .into_iter()
         .filter(|t| !t.is_appointment())
-        .collect()
+        .collect();
+    sort_manual(&mut v);
+    v
+}
+
+/// Stable sort by the hand-made order: never-moved tasks keep their place at
+/// the top, moved tasks follow by `order`.
+pub fn sort_manual(v: &mut [&Task]) {
+    v.sort_by(|a, b| match (a.order, b.order) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(x), Some(y)) => x.total_cmp(&y),
+    });
+}
+
+/// Distance between neighbours when numbering a list from scratch.
+const ORDER_STEP: f64 = 1000.0;
+
+/// Move `moving` next to `target` (before it, or after when `after`) in a list
+/// that currently shows `visible` (ids, top to bottom). Only the moved task
+/// changes when the neighbours already have clear positions; otherwise the
+/// list is numbered anew. Returns the ids that were changed.
+pub fn move_task(
+    tasks: &mut [Task],
+    visible: &[Uuid],
+    moving: Uuid,
+    target: Uuid,
+    after: bool,
+    now: DateTime<Utc>,
+) -> Vec<Uuid> {
+    if moving == target || !visible.contains(&moving) || !visible.contains(&target) {
+        return Vec::new();
+    }
+    let mut new_order: Vec<Uuid> = visible.iter().copied().filter(|i| *i != moving).collect();
+    let Some(at) = new_order.iter().position(|i| *i == target) else {
+        return Vec::new();
+    };
+    let pos = if after { at + 1 } else { at };
+    new_order.insert(pos, moving);
+    if new_order == visible {
+        return Vec::new();
+    }
+    let order_of =
+        |tasks: &[Task], id: Uuid| tasks.iter().find(|t| t.meta.id == id).and_then(|t| t.order);
+
+    // Cheap case: everything is numbered, so only the moved task gets a number
+    // between its new neighbours.
+    let all_numbered = visible.iter().all(|i| order_of(tasks, *i).is_some());
+    if all_numbered {
+        let prev = pos
+            .checked_sub(1)
+            .and_then(|p| order_of(tasks, new_order[p]));
+        let next = new_order.get(pos + 1).and_then(|i| order_of(tasks, *i));
+        let value = match (prev, next) {
+            (Some(a), Some(b)) => {
+                Some((a + b) / 2.0).filter(|m| (b - a).abs() > 1e-3 && *m > a && *m < b)
+            }
+            (Some(a), None) => Some(a + ORDER_STEP),
+            (None, Some(b)) => Some(b - ORDER_STEP),
+            (None, None) => None,
+        };
+        if let Some(v) = value {
+            if let Some(t) = tasks.iter_mut().find(|t| t.meta.id == moving) {
+                t.order = Some(v);
+                t.meta.updated_at = now;
+            }
+            return vec![moving];
+        }
+    }
+
+    // Otherwise number the whole visible list again.
+    let mut changed = Vec::new();
+    for (i, id) in new_order.iter().enumerate() {
+        let value = (i as f64 + 1.0) * ORDER_STEP;
+        if let Some(t) = tasks.iter_mut().find(|t| t.meta.id == *id) {
+            if t.order != Some(value) {
+                t.order = Some(value);
+                t.meta.updated_at = now;
+                changed.push(*id);
+            }
+        }
+    }
+    changed
 }
 
 /// Done tasks, most recent first.
@@ -585,5 +669,83 @@ mod tests {
         assert_eq!(v[13], 2);
         assert_eq!(v[10], 1);
         assert_eq!(v.iter().sum::<u32>(), 3);
+    }
+
+    fn ids(v: &[&Task]) -> Vec<String> {
+        v.iter().map(|t| t.title.clone()).collect()
+    }
+
+    fn three() -> Vec<Task> {
+        vec![
+            task("a", Priority::P1, None),
+            task("b", Priority::P2, None),
+            task("c", Priority::P3, None),
+        ]
+    }
+
+    fn visible(tasks: &[Task]) -> Vec<Uuid> {
+        open_todos(tasks, None).iter().map(|t| t.meta.id).collect()
+    }
+
+    #[test]
+    fn move_numbers_list_the_first_time() {
+        let mut tasks = three();
+        let (a, c) = (tasks[0].meta.id, tasks[2].meta.id);
+        let vis = visible(&tasks);
+        // a ganz ans Ende (hinter c)
+        let changed = move_task(&mut tasks, &vis, a, c, true, Utc::now());
+        assert_eq!(changed.len(), 3);
+        assert_eq!(ids(&open_todos(&tasks, None)), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn move_later_only_touches_the_moved_task() {
+        let mut tasks = three();
+        let vis = visible(&tasks);
+        let (a, c) = (tasks[0].meta.id, tasks[2].meta.id);
+        move_task(&mut tasks, &vis, a, c, true, Utc::now()); // b c a
+        let stamp = tasks[1].meta.updated_at;
+        let vis = visible(&tasks);
+        let (b, aa) = (tasks[1].meta.id, tasks[0].meta.id);
+        // a vor b
+        let changed = move_task(&mut tasks, &vis, aa, b, false, Utc::now());
+        assert_eq!(changed, vec![aa]);
+        assert_eq!(ids(&open_todos(&tasks, None)), ["a", "b", "c"]);
+        assert_eq!(tasks[1].meta.updated_at, stamp);
+    }
+
+    #[test]
+    fn move_to_same_place_or_unknown_does_nothing() {
+        let mut tasks = three();
+        let vis = visible(&tasks);
+        let (a, b) = (tasks[0].meta.id, tasks[1].meta.id);
+        assert!(move_task(&mut tasks, &vis, a, a, true, Utc::now()).is_empty());
+        // a vor b ist schon so
+        assert!(move_task(&mut tasks, &vis, a, b, false, Utc::now()).is_empty());
+        assert!(move_task(&mut tasks, &vis, a, Uuid::now_v7(), false, Utc::now()).is_empty());
+        assert!(tasks.iter().all(|t| t.order.is_none()));
+    }
+
+    #[test]
+    fn new_tasks_stay_on_top_of_moved_ones() {
+        let mut tasks = three();
+        let vis = visible(&tasks);
+        let (a, c) = (tasks[0].meta.id, tasks[2].meta.id);
+        move_task(&mut tasks, &vis, a, c, true, Utc::now()); // b c a
+        tasks.push(task("neu", Priority::P4, None));
+        assert_eq!(ids(&open_todos(&tasks, None)), ["neu", "b", "c", "a"]);
+    }
+
+    #[test]
+    fn tiny_gaps_renumber_instead_of_running_out_of_precision() {
+        let mut tasks = three();
+        for (i, t) in tasks.iter_mut().enumerate() {
+            t.order = Some(1.0 + i as f64 * 0.0005);
+        }
+        let vis = visible(&tasks);
+        let (b, c) = (tasks[1].meta.id, tasks[2].meta.id);
+        move_task(&mut tasks, &vis, c, b, false, Utc::now()); // a c b
+        assert_eq!(ids(&open_todos(&tasks, None)), ["a", "c", "b"]);
+        assert!(tasks.iter().all(|t| t.order.unwrap() >= 1000.0));
     }
 }
