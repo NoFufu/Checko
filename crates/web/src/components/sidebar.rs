@@ -300,7 +300,18 @@ fn CategoryGroup(name: String, items: Vec<String>) -> impl IntoView {
     let key = format!("checko-group-open-{name}");
     let open = RwSignal::new(load_flag(&key, true));
     Effect::new(move |_| save_flag(&key, open.get()));
-    let count = items.len();
+    // open tasks of the group, including all its categories
+    let g = name.clone();
+    let count = Memo::new(move |_| {
+        store.tasks.with(|ts| {
+            store.profile.with(|p| {
+                open_tasks(ts, None)
+                    .into_iter()
+                    .filter(|t| p.task_matches(t, Some(&g)))
+                    .count()
+            })
+        })
+    });
     let over = RwSignal::new(false);
     let group = name.clone();
     view! {

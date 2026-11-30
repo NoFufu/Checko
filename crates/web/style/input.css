@@ -1372,7 +1372,6 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .all-head:hover { background: var(--panel-soft); }
 .all-head:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .all-head .count { margin-left: 0.2rem; font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--panel-soft); color: var(--muted); }
-.all-group .panel { border-left: 3px solid var(--c, var(--border)); }
 .task-columns.split .list-heading .count { margin-left: 0.4rem; font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--panel-soft); color: var(--muted); }
 .appt-below { margin-top: 1.25rem; }
 
