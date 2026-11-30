@@ -1436,3 +1436,31 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .play-zone .progress-card { flex-direction: row; justify-content: flex-start; align-items: center; }
 .play-zone .progress-stats { flex-direction: column; gap: 0.75rem; }
 @media (max-width: 640px) { .play-zone .progress-card { flex-direction: column; align-items: flex-start; } .play-zone .progress-stats { flex-direction: row; } }
+
+/* Fortschritt „Variante C“: Tagesziel-Ring + 5-Wochen-Raster */
+:root { --heat-0: #e9e8ee; --heat-1: #EEEDFE; --heat-2: #CECBF6; --heat-3: #AFA9EC; --heat-4: #7F77DD; --heat-5: #534AB7; --ring-bg: #e9e8ee; --ring-fg: #7F77DD; --ring-done: #534AB7; --streak-bg: #FDE7D3; --streak-text: #9A4A0E; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --heat-0: #2a2830; --heat-1: #3a3466; --heat-2: #4b4390; --heat-3: #6a61c4; --heat-4: #8f87e6; --heat-5: #b5afff; --ring-bg: #2a2830; --ring-done: #a59dff; --streak-bg: #4a2a12; --streak-text: #ffb27a; } }
+:root[data-theme="dark"] { --heat-0: #2a2830; --heat-1: #3a3466; --heat-2: #4b4390; --heat-3: #6a61c4; --heat-4: #8f87e6; --heat-5: #b5afff; --ring-bg: #2a2830; --ring-done: #a59dff; --streak-bg: #4a2a12; --streak-text: #ffb27a; }
+.play-zone .progress-card { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 2rem; padding: 1.25rem 1.5rem; }
+.goal-ring { position: relative; width: 110px; height: 110px; flex: none; }
+.goal-ring svg { display: block; }
+.ring-bg { stroke: var(--ring-bg); }
+.ring-fg { stroke: var(--ring-fg); transition: stroke-dashoffset 1.2s ease, stroke 0.3s; }
+.goal-ring.reached .ring-fg { stroke: var(--ring-done); }
+.ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-num { font-size: 22px; font-weight: 500; line-height: 1.1; }
+.ring-sub { font-size: 11px; color: var(--muted); }
+.heat-side { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.heat-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
+.heat-label { font-size: 0.8rem; color: var(--muted); }
+.streak-badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--streak-bg); color: var(--streak-text); font-size: 0.72rem; font-weight: 700; }
+.heat5 { display: grid; grid-template-columns: repeat(7, 14px); gap: 4px; }
+.heat5-cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); transition: transform 0.15s; }
+.heat5-cell:hover { transform: scale(1.35); }
+.heat5-cell.l1 { background: var(--heat-1); } .heat5-cell.l2 { background: var(--heat-2); } .heat5-cell.l3 { background: var(--heat-3); }
+.heat5-cell.l4 { background: var(--heat-4); } .heat5-cell.l5 { background: var(--heat-5); }
+.heat5-cell.today { outline: 1.5px solid var(--ring-fg); outline-offset: 1px; }
+.heat5-tip { margin: 0; min-height: 1rem; font-size: 0.72rem; color: var(--muted); }
+.goal-input { width: 5rem; }
+@media (max-width: 480px) { .play-zone .progress-card { flex-direction: column; align-items: center; gap: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .ring-fg, .heat5-cell { transition: none; } }

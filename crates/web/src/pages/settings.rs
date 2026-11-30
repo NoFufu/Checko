@@ -90,6 +90,19 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="panel settings-section settings-row">
                 <span>
+                    <label class="block font-semibold" for="daily-goal">"Tagesziel"</label>
+                    <span class="block text-sm text-muted">"So viele Aufgaben pro Tag füllen den Ring auf der Heute-Seite."</span>
+                </span>
+                <input id="daily-goal" class="cat-name-input goal-input" type="number" min="1" max="50"
+                    prop:value=move || store.profile.with(|p| p.goal()).to_string()
+                    on:change=move |e| {
+                        let v = event_target_value(&e).parse::<u32>().unwrap_or(5).clamp(1, 50);
+                        store.profile.update(|p| { p.daily_goal = v; p.updated_at = Some(crate::time::now()); });
+                    } />
+            </section>
+
+            <section class="panel settings-section settings-row">
+                <span>
                     <span class="block font-semibold">"Darstellung"</span>
                     <span class="block text-sm text-muted">"Hell oder dunkel"</span>
                 </span>

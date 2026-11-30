@@ -182,6 +182,18 @@ pub struct Profile {
     /// How category icons look: "" = coloured tile, "emoji" = plain emoji,
     /// "punkt" = small coloured dot.
     pub category_look: String,
+    /// Tasks to finish per day for the progress ring (0 = default 5).
+    pub daily_goal: u32,
+}
+
+impl Profile {
+    pub fn goal(&self) -> u32 {
+        if self.daily_goal == 0 {
+            5
+        } else {
+            self.daily_goal
+        }
+    }
 }
 
 /// Look of one category, chosen by the user.

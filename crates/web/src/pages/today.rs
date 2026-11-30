@@ -1,4 +1,4 @@
-use checko_core::{done_last_days, level_for_xp, today_tasks};
+use checko_core::{level_for_xp, today_tasks};
 use chrono::Datelike;
 use leptos::prelude::*;
 
@@ -191,130 +191,85 @@ fn ProgressDialog(open: RwSignal<bool>) -> impl IntoView {
 }
 
 /// Streak + completions of the last 14 days as a smooth area chart (bklit-style).
+const HEAT_WEEKS: u32 = 5;
+const RING_R: f64 = 46.0;
+
+/// Progress: daily-goal ring on the left, last five weeks on the right,
+/// streak as a small badge.
 #[component]
 fn ProgressCard() -> impl IntoView {
     let store = Store::get();
     let streak = move || store.profile.with(|p| p.current_streak(today()));
-    let week_total = move || {
+    let days = Memo::new(move |_| {
         store
             .tasks
-            .with(|t| done_last_days(t, today(), 7))
-            .iter()
-            .sum::<u32>()
+            .with(|t| checko_core::heatmap(t, today(), HEAT_WEEKS))
+    });
+    let done_today = move || days.with(|d| d.last().map(|d| d.count).unwrap_or(0));
+    let goal = move || store.profile.with(|p| p.goal());
+    let reached = move || done_today() >= goal();
+    let circ = 2.0 * std::f64::consts::PI * RING_R;
+    // starts empty, then animates to the real value
+    let shown = RwSignal::new(false);
+    request_animation_frame(move || request_animation_frame(move || shown.set(true)));
+    let offset = move || {
+        let frac = if shown.get() {
+            (done_today() as f64 / goal() as f64).min(1.0)
+        } else {
+            0.0
+        };
+        circ * (1.0 - frac)
+    };
+    let hover = RwSignal::new(None::<usize>);
+    let tip = move || {
+        let i = hover.get()?;
+        days.with(|d| {
+            let day = d.get(i)?;
+            Some(format!(
+                "{}, {} – {} erledigt",
+                WEEK[day.date.weekday().num_days_from_monday() as usize],
+                day.date.format("%d.%m."),
+                day.count
+            ))
+        })
     };
     view! {
-        <section class="panel progress-card" class:lit=move || { streak() > 0 }>
-            <div class="progress-stats">
-                <div class="progress-stat">
-                    <span class="streak-flame" aria-hidden="true">"🔥"</span>
-                    <span>
-                        <span class="streak-num">{streak}</span>
-                        <span class="streak-label">{move || if streak() == 1 { "Tag in Folge" } else { "Tage in Folge" }}</span>
-                    </span>
-                </div>
-                <div class="progress-stat">
-                    <span>
-                        <span class="progress-num">{week_total}</span>
-                        <span class="streak-label">"erledigt in 7 Tagen"</span>
-                    </span>
-                </div>
+        <section class="panel progress-card">
+            <div class="goal-ring" class:reached=reached role="img"
+                aria-label=move || format!("Heute {} von {} Aufgaben erledigt", done_today(), goal())>
+                <svg viewBox="0 0 110 110" width="110" height="110" aria-hidden="true">
+                    <circle class="ring-bg" cx="55" cy="55" r=RING_R fill="none" stroke-width="10" />
+                    <circle class="ring-fg" cx="55" cy="55" r=RING_R fill="none" stroke-width="10" stroke-linecap="round"
+                        transform="rotate(-90 55 55)" stroke-dasharray=circ stroke-dashoffset=offset />
+                </svg>
+                <span class="ring-text">
+                    <span class="ring-num">{move || format!("{}/{}", done_today(), goal())}</span>
+                    <span class="ring-sub">"heute"</span>
+                </span>
             </div>
-            <Heatmap />
+            <div class="heat-side" on:mouseleave=move |_| hover.set(None)>
+                <div class="heat-head">
+                    <span class="heat-label">"Letzte 5 Wochen"</span>
+                    <Show when=move || { streak() > 0 }>
+                        <span class="streak-badge">
+                            <Icon glyph=Glyph::Streak size=13 />
+                            {move || match streak() { 1 => "1 Tag Streak".to_string(), n => format!("{n} Tage Streak") }}
+                        </span>
+                    </Show>
+                </div>
+                <div class="heat5" aria-hidden="true">
+                    {move || days.get().into_iter().enumerate().map(|(i, d)| view! {
+                        <span class=format!("heat5-cell l{}", d.level) class:today=d.date == today()
+                            on:mouseenter=move |_| hover.set(Some(i))></span>
+                    }).collect_view()}
+                </div>
+                <p class="heat5-tip" aria-live="polite">{move || tip().unwrap_or_default()}</p>
+                <p class="sr-only">{move || format!("{} Aufgaben in den letzten 5 Wochen erledigt.", days.with(|d| d.iter().map(|d| d.count).sum::<u32>()))}</p>
+            </div>
         </section>
     }
 }
 
-const MONTH_SHORT: [&str; 12] = [
-    "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
-];
-const HEAT_WEEKS: u32 = 26;
-
-/// GitHub-style grid: done tasks per day since you started (max. six months), details on hover.
-#[component]
-fn Heatmap() -> impl IntoView {
-    let store = Store::get();
-    let days = Memo::new(move |_| {
-        store.tasks.with(|t| {
-            checko_core::heatmap(
-                t,
-                today(),
-                checko_core::heat_weeks(t, today(), 5, HEAT_WEEKS),
-            )
-        })
-    });
-    let weeks = move || days.with(|d| d.len().div_ceil(7));
-    let hover = RwSignal::new(None::<usize>);
-    let total = move || days.with(|d| d.iter().map(|d| d.count).sum::<u32>());
-    // month name above the first column that starts in a new month
-    let months = move || {
-        days.with(|d| {
-            let mut last = 0;
-            (0..d.len().div_ceil(7))
-                .filter_map(|w| {
-                    let day = d.get(w * 7)?;
-                    let m = day.date.month();
-                    (m != last).then(|| {
-                        last = m;
-                        (w, MONTH_SHORT[m as usize - 1])
-                    })
-                })
-                .collect::<Vec<_>>()
-        })
-    };
-    let tooltip = move || {
-        let i = hover.get()?;
-        days.with(|d| {
-            let day = d.get(i)?;
-            let (col, row) = (i / 7, i % 7);
-            let head = format!(
-                "{}, {} · {}",
-                WEEK[day.date.weekday().num_days_from_monday() as usize],
-                day.date.format("%d.%m.%Y"),
-                match day.count {
-                    0 => "nichts erledigt".to_string(),
-                    1 => "1 erledigt".to_string(),
-                    n => format!("{n} erledigt"),
-                }
-            );
-            let mut list: Vec<String> = day.titles.iter().take(4).cloned().collect();
-            if day.titles.len() > 4 {
-                list.push(format!("+{} weitere", day.titles.len() - 4));
-            }
-            let flip = col > weeks() * 2 / 3;
-            Some(view! {
-                <div class="heat-tip" class:flip=flip style=format!("grid-column:{};grid-row:{}", col + 1, row + 1)>
-                    <p class="heat-tip-head">{head}</p>
-                    {list.into_iter().map(|t| view! { <p class="heat-tip-item">{t}</p> }).collect_view()}
-                </div>
-            })
-        })
-    };
-    view! {
-        <div class="heatmap" on:mouseleave=move |_| hover.set(None)>
-            <p class="sr-only">{move || format!("{} Aufgaben erledigt, seit du Checko nutzt.", total())}</p>
-            <div class="heat-months" aria-hidden="true" style=move || format!("--weeks:{}", weeks())>
-                {move || months().into_iter().map(|(w, m)| view! { <span style=format!("grid-column:{}", w + 1)>{m}</span> }).collect_view()}
-            </div>
-            <div class="heat-body" aria-hidden="true">
-                <div class="heat-days"><span></span><span>"Mo"</span><span></span><span>"Mi"</span><span></span><span>"Fr"</span><span></span></div>
-                <div class="heat-grid" style=move || format!("--weeks:{}", weeks())>
-                    {move || days.get().into_iter().enumerate().map(|(i, d)| view! {
-                        <span class=format!("heat-cell l{}", d.level) class:today=d.date == today()
-                            on:mouseenter=move |_| hover.set(Some(i))></span>
-                    }).collect_view()}
-                    {tooltip}
-                </div>
-            </div>
-            <div class="heat-legend" aria-hidden="true">
-                "Weniger"
-                <span class="heat-cell l0"></span><span class="heat-cell l1"></span><span class="heat-cell l2"></span><span class="heat-cell l3"></span><span class="heat-cell l4"></span>
-                "Mehr"
-            </div>
-        </div>
-    }
-}
-
-/// A calendar event in the "Termine heute" list (same look as appointment tasks).
 #[component]
 fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
     let store = Store::get();

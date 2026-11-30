@@ -258,6 +258,15 @@ async function main() {
       await page.locator('.segment', { hasText: 'Offen' }).click();
     });
 
+    await flow('Fortschritt: Ring zeigt heute erledigt / Tagesziel', async () => {
+      await nav(page, 'Heute');
+      const ring = page.locator('.play-zone .goal-ring');
+      await ring.waitFor();
+      const txt = await ring.locator('.ring-num').innerText();
+      expect(/^\d+\/5$/.test(txt), `Ring zeigt „${txt}“`);
+      expect(await page.locator('.heat5 .heat5-cell').count() >= 29, 'Raster hat zu wenige Tage');
+    });
+
     await flow('Kalender: Doppelklick legt Eintrag an', async () => {
       await nav(page, 'Kalender');
       await page.locator('.cal-day').nth(17).dblclick();

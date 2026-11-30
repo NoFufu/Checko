@@ -10,7 +10,7 @@ pub struct HeatDay {
     pub count: u32,
     /// Titles of the tasks done that day (for the tooltip).
     pub titles: Vec<String>,
-    /// 0 = nothing … 4 = busiest days.
+    /// 0 = nothing … 5 = busiest days.
     pub level: u8,
 }
 
@@ -44,56 +44,18 @@ pub fn heatmap(tasks: &[Task], today: NaiveDate, weeks: u32) -> Vec<HeatDay> {
     days
 }
 
-/// Weeks worth showing: since the first task was created (at least `min`,
-/// at most `max`), so a new user doesn't see half a year of empty boxes.
-pub fn heat_weeks(tasks: &[Task], today: NaiveDate, min: u32, max: u32) -> u32 {
-    let first = tasks
-        .iter()
-        .filter(|t| !t.is_deleted())
-        .map(|t| {
-            t.meta
-                .created_at
-                .date_naive()
-                .min(t.done_on.unwrap_or(today))
-        })
-        .min()
-        .unwrap_or(today);
-    let monday = |d: NaiveDate| d - Duration::days(d.weekday().num_days_from_monday() as i64);
-    let weeks = ((monday(today) - monday(first)).num_days() / 7 + 1).max(0) as u32;
-    weeks.clamp(min, max)
-}
-
-/// Intensity 0–4 relative to the busiest day.
+/// Intensity 0–5 relative to the busiest day.
 pub fn level(count: u32, max: u32) -> u8 {
     if count == 0 || max == 0 {
         return 0;
     }
-    (((count * 4) as f64 / max as f64).ceil() as u8).clamp(1, 4)
+    (((count * 5) as f64 / max as f64).ceil() as u8).clamp(1, 5)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
-
-    #[test]
-    fn weeks_since_first_use() {
-        let today = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap(); // Monday
-        assert_eq!(heat_weeks(&[], today, 5, 26), 5);
-        let mut t = Task::new("a", Utc::now());
-        t.meta.created_at = NaiveDate::from_ymd_opt(2026, 10, 14)
-            .unwrap()
-            .and_hms_opt(9, 0, 0)
-            .unwrap()
-            .and_utc();
-        assert_eq!(heat_weeks(&[t.clone()], today, 5, 26), 8);
-        t.meta.created_at = NaiveDate::from_ymd_opt(2025, 1, 1)
-            .unwrap()
-            .and_hms_opt(9, 0, 0)
-            .unwrap()
-            .and_utc();
-        assert_eq!(heat_weeks(&[t], today, 5, 26), 26);
-    }
 
     #[test]
     fn grid_and_counts() {
@@ -115,9 +77,9 @@ mod tests {
         assert_eq!(h.last().unwrap().date, today);
         assert_eq!(h.len(), 25 * 7 + 5);
         let last = h.last().unwrap();
-        assert_eq!((last.count, last.level), (2, 4));
+        assert_eq!((last.count, last.level), (2, 5));
         assert_eq!(last.titles, vec!["a".to_string(), "b".to_string()]);
-        assert_eq!(h[h.len() - 3].level, 2);
+        assert_eq!(h[h.len() - 3].level, 3);
         assert_eq!(h.iter().map(|d| d.count).sum::<u32>(), 3);
     }
 
@@ -125,7 +87,8 @@ mod tests {
     fn levels() {
         assert_eq!(level(0, 5), 0);
         assert_eq!(level(1, 8), 1);
-        assert_eq!(level(8, 8), 4);
+        assert_eq!(level(8, 8), 5);
+        assert_eq!(level(4, 8), 3);
         assert_eq!(level(3, 0), 0);
     }
 }
