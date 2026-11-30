@@ -267,6 +267,48 @@ impl Store {
         a
     }
 
+    /// Top-level entries of the category filter: Überkategorien, then
+    /// categories without one.
+    pub fn tops(&self) -> Vec<String> {
+        let areas = self.areas();
+        self.profile.with(|p| {
+            let mut v = p.category_groups.clone();
+            v.extend(areas.into_iter().filter(|a| p.category_parent(a).is_none()));
+            v
+        })
+    }
+
+    /// Task matches the category filter (category or Überkategorie), reactive.
+    pub fn matches(&self, t: &Task, filter: Option<&str>) -> bool {
+        self.profile.with(|p| p.task_matches(t, filter))
+    }
+
+    pub fn set_space_for_top(&self, top: &str, space: &str) {
+        self.profile
+            .update(|p| p.set_space_for_top(top, space, now()));
+    }
+
+    pub fn set_spaces(&self, list: &str) {
+        self.profile
+            .update(|p| p.set_spaces(list.split(',').map(str::to_string).collect(), now()));
+    }
+
+    pub fn nav_shown(&self, label: &str) -> bool {
+        self.profile
+            .with(|p| !p.nav_hidden.iter().any(|h| h == label))
+    }
+
+    pub fn toggle_nav(&self, label: &str) {
+        self.profile.update(|p| {
+            if let Some(i) = p.nav_hidden.iter().position(|h| h == label) {
+                p.nav_hidden.remove(i);
+            } else {
+                p.nav_hidden.push(label.to_string());
+            }
+            p.updated_at = Some(now());
+        });
+    }
+
     /// Focus mode: no XP, level, streak, achievements or confetti.
     pub fn focus(&self) -> bool {
         self.profile.with(|p| p.focus_mode)

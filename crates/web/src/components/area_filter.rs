@@ -1,9 +1,10 @@
 use leptos::prelude::*;
 
 use crate::store::Store;
-use crate::ui::area_color;
+use crate::ui::{area_color, category_icon};
 
-/// Segmented "Alle | Arbeit | Privat | …" filter, including custom categories.
+/// Segmented "Alle | Arbeit | Wohnung | …" filter: Überkategorien and
+/// categories without one (sub-categories are filtered via their group).
 #[component]
 pub fn AreaFilter(area: RwSignal<Option<String>>) -> impl IntoView {
     let store = Store::get();
@@ -21,7 +22,7 @@ pub fn AreaFilter(area: RwSignal<Option<String>>) -> impl IntoView {
             </button>
             {move || {
                 store
-                    .areas()
+                    .tops()
                     .into_iter()
                     .map(|a| {
                         let is_active = {
@@ -38,7 +39,7 @@ pub fn AreaFilter(area: RwSignal<Option<String>>) -> impl IntoView {
                                 aria-selected=move || is_active().to_string()
                                 on:click=move |_| area.set(Some(pick.clone()))
                             >
-                                <span class="area-dot" style=format!("background:{}", area_color(&a))></span>
+                                <span class="area-icon" aria-hidden="true" style=format!("--c:{}", area_color(&a))>{category_icon(&a)}</span>
                                 {a.clone()}
                             </button>
                         }

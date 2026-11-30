@@ -1,0 +1,194 @@
+//! Bereiche (e.g. Privat / Arbeit) and top-level categories.
+//!
+//! A task's *top-level* is the Überkategorie of its main category, or the
+//! category itself. Every top-level belongs to one Bereich: the one with the
+//! same name, an explicit choice in `Profile.space_of`, or the first Bereich.
+
+use chrono::{DateTime, Utc};
+
+use crate::{Profile, Task};
+
+pub const DEFAULT_SPACES: [&str; 2] = ["Privat", "Arbeit"];
+
+fn same(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
+}
+
+impl Profile {
+    pub fn space_names(&self) -> Vec<String> {
+        if self.spaces.is_empty() {
+            DEFAULT_SPACES.iter().map(|s| s.to_string()).collect()
+        } else {
+            self.spaces.clone()
+        }
+    }
+
+    /// Überkategorie of a category, or the category itself.
+    pub fn top_level<'a>(&'a self, category: &'a str) -> &'a str {
+        self.category_parent(category).unwrap_or(category)
+    }
+
+    /// Top-level of a task (from its first category); `None` without category.
+    pub fn task_top<'a>(&'a self, t: &'a Task) -> Option<&'a str> {
+        t.categories().first().map(|c| self.top_level(c))
+    }
+
+    /// Does the task belong to this top-level (any of its categories)?
+    pub fn task_in_top(&self, t: &Task, top: &str) -> bool {
+        t.categories().iter().any(|c| same(self.top_level(c), top))
+    }
+
+    /// Does a category belong to the filter (itself or its Überkategorie)?
+    pub fn category_matches(&self, category: &str, filter: Option<&str>) -> bool {
+        filter.is_none_or(|f| same(category, f) || same(self.top_level(category), f))
+    }
+
+    /// Filter of the task lists: a category or an Überkategorie; `None` = all.
+    pub fn task_matches(&self, t: &Task, filter: Option<&str>) -> bool {
+        filter.is_none_or(|f| {
+            t.categories()
+                .iter()
+                .any(|c| self.category_matches(c, Some(f)))
+        })
+    }
+
+    pub fn space_for_top(&self, top: &str) -> String {
+        let spaces = self.space_names();
+        if let Some(s) = spaces.iter().find(|s| same(s, top)) {
+            return s.clone();
+        }
+        self.space_of
+            .iter()
+            .find(|(t, s)| same(t, top) && spaces.iter().any(|x| same(x, s)))
+            .map(|(_, s)| s.clone())
+            .unwrap_or_else(|| spaces[0].clone())
+    }
+
+    pub fn task_space(&self, t: &Task) -> String {
+        match self.task_top(t) {
+            Some(top) => self.space_for_top(top),
+            None => self.space_names()[0].clone(),
+        }
+    }
+
+    pub fn set_space_for_top(&mut self, top: &str, space: &str, now: DateTime<Utc>) {
+        self.space_of.retain(|(t, _)| !same(t, top));
+        self.space_of.push((top.to_string(), space.to_string()));
+        self.updated_at = Some(now);
+    }
+
+    /// Rename the Bereiche (comma separated list in the settings).
+    pub fn set_spaces(&mut self, spaces: Vec<String>, now: DateTime<Utc>) {
+        let mut v: Vec<String> = Vec::new();
+        for s in spaces.into_iter().map(|s| s.trim().to_string()) {
+            if !s.is_empty() && !v.iter().any(|x| same(x, &s)) {
+                v.push(s);
+            }
+        }
+        self.spaces = v;
+        self.updated_at = Some(now);
+    }
+}
+
+/// Tasks grouped by top-level, in the order of `tops`; tasks without a
+/// category come last under "Ohne Kategorie".
+pub fn group_by_top<'a>(
+    tasks: Vec<&'a Task>,
+    profile: &Profile,
+    tops: &[String],
+) -> Vec<(String, Vec<&'a Task>)> {
+    let mut out: Vec<(String, Vec<&Task>)> = tops.iter().map(|t| (t.clone(), Vec::new())).collect();
+    let mut rest = Vec::new();
+    for t in tasks {
+        let top = profile.task_top(t).map(str::to_string);
+        match top.and_then(|top| out.iter_mut().find(|(n, _)| same(n, &top))) {
+            Some((_, v)) => v.push(t),
+            None => match profile.task_top(t) {
+                Some(top) => out.push((top.to_string(), vec![t])),
+                None => rest.push(t),
+            },
+        }
+    }
+    out.retain(|(_, v)| !v.is_empty());
+    if !rest.is_empty() {
+        out.push(("Ohne Kategorie".to_string(), rest));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile() -> Profile {
+        let now = Utc::now();
+        let mut p = Profile::default();
+        p.add_group("Wohnung", now);
+        p.add_group("Arbeit", now);
+        p.add_category("Bad", now);
+        p.add_category("IHK", now);
+        p.set_category_parent("Bad", Some("Wohnung"), now);
+        p.set_category_parent("IHK", Some("Arbeit"), now);
+        p
+    }
+
+    fn task(cat: Option<&str>) -> Task {
+        let mut t = Task::new("x", Utc::now());
+        t.area = cat.map(str::to_string);
+        t
+    }
+
+    #[test]
+    fn top_level_and_space() {
+        let p = profile();
+        assert_eq!(p.top_level("Bad"), "Wohnung");
+        assert_eq!(p.top_level("Privat"), "Privat");
+        assert_eq!(p.task_space(&task(Some("IHK"))), "Arbeit");
+        assert_eq!(p.task_space(&task(Some("Bad"))), "Privat"); // default
+        assert_eq!(p.task_space(&task(None)), "Privat");
+        assert!(p.task_in_top(&task(Some("bad")), "Wohnung"));
+        assert!(p.task_matches(&task(Some("Bad")), Some("Wohnung")));
+        assert!(p.task_matches(&task(Some("Bad")), Some("Bad")));
+        assert!(!p.task_matches(&task(Some("IHK")), Some("Wohnung")));
+        assert!(p.task_matches(&task(None), None));
+    }
+
+    #[test]
+    fn own_assignment_and_spaces() {
+        let mut p = profile();
+        p.set_space_for_top("Wohnung", "Arbeit", Utc::now());
+        assert_eq!(p.task_space(&task(Some("Bad"))), "Arbeit");
+        p.set_spaces(
+            vec!["Zuhause".into(), " ".into(), "Job".into(), "job".into()],
+            Utc::now(),
+        );
+        assert_eq!(p.space_names(), vec!["Zuhause", "Job"]);
+        // old assignment points to a Bereich that no longer exists
+        assert_eq!(p.task_space(&task(Some("Bad"))), "Zuhause");
+    }
+
+    #[test]
+    fn grouping() {
+        let p = profile();
+        let ts = [
+            task(Some("IHK")),
+            task(None),
+            task(Some("Bad")),
+            task(Some("Privat")),
+        ];
+        let tops = vec!["Wohnung".to_string(), "Arbeit".to_string()];
+        let g: Vec<_> = group_by_top(ts.iter().collect(), &p, &tops)
+            .into_iter()
+            .map(|(n, v)| (n, v.len()))
+            .collect();
+        assert_eq!(
+            g,
+            vec![
+                ("Wohnung".into(), 1),
+                ("Arbeit".into(), 1),
+                ("Privat".into(), 1),
+                ("Ohne Kategorie".into(), 1)
+            ]
+        );
+    }
+}

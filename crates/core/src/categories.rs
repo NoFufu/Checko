@@ -213,6 +213,9 @@ impl Profile {
             *g = new.to_string();
         }
         for s in self.category_styles.iter_mut() {
+            if same(&s.name, old) {
+                s.name = new.to_string();
+            }
             if s.parent.as_deref().is_some_and(|p| same(p, old)) {
                 s.parent = Some(new.to_string());
             }
@@ -223,6 +226,7 @@ impl Profile {
     /// Delete a group; its categories stay, just without group.
     pub fn delete_group(&mut self, name: &str, now: DateTime<Utc>) {
         self.category_groups.retain(|g| !same(g, name));
+        self.category_styles.retain(|s| !same(&s.name, name));
         for s in self.category_styles.iter_mut() {
             if s.parent.as_deref().is_some_and(|p| same(p, name)) {
                 s.parent = None;
@@ -247,10 +251,11 @@ impl Profile {
     }
 
     /// Own categories kept in the profile (e.g. renamed ones without tasks).
+    /// Styles of Überkategorien are not categories.
     pub fn kept_categories(&self) -> impl Iterator<Item = &str> {
         self.category_styles
             .iter()
-            .filter(|s| !s.hidden)
+            .filter(|s| !s.hidden && !self.category_groups.iter().any(|g| same(g, &s.name)))
             .map(|s| s.name.as_str())
     }
 }
@@ -258,6 +263,24 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_style_is_no_category_and_follows_rename() {
+        let now = Utc::now();
+        let mut p = Profile::default();
+        p.add_group("Wohnung", now);
+        p.set_category_style("Wohnung", Some("🏡".into()), Some("#a48cd9".into()), now);
+        assert_eq!(p.kept_categories().count(), 0);
+        p.rename_group("Wohnung", "Zuhause", now);
+        assert_eq!(
+            p.category_style("Zuhause")
+                .and_then(|s| s.emoji.clone())
+                .as_deref(),
+            Some("🏡")
+        );
+        p.delete_group("Zuhause", now);
+        assert!(p.category_style("Zuhause").is_none());
+    }
     use crate::all_areas;
 
     fn task(cats: &[&str]) -> Task {

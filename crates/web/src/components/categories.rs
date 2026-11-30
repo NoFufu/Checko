@@ -39,15 +39,88 @@ pub fn CategoryManager() -> impl IntoView {
     }
 }
 
+const EMOJIS: [&str; 48] = [
+    "🏠", "💼", "🛁", "🍳", "🛋️", "🌿", "🧹", "🔧", "🛒", "🎁", "❤️", "🩺", "💊", "🏃", "🚗", "✈️",
+    "📚", "💡", "💶", "📅", "📌", "⭐", "🔥", "✅", "📁", "📝", "📞", "✉️", "🔒", "🖥️", "🏢", "👥",
+    "🎓", "🎵", "🎮", "📷", "🐾", "👶", "🍀", "☀️", "🌙", "⚽", "🎨", "🧺", "🪴", "🧾", "🗓️", "🏷️",
+];
+const COLORS: [&str; 10] = [
+    "#65a982", "#a48cd9", "#f4a587", "#6fa8dc", "#e6a23c", "#d17fb0", "#5bb5a2", "#c9a227",
+    "#e06c75", "#8e9aaf",
+];
+
+/// Icon and colour of a category or Überkategorie, picked like in Microsoft
+/// To Do: a button with the current icon opens a grid of emojis and colours.
+#[component]
+pub fn StylePicker(name: String) -> impl IntoView {
+    let store = Store::get();
+    let open = RwSignal::new(false);
+    let n = name.clone();
+    let style = move || {
+        store
+            .profile
+            .with(|p| p.category_style(&n).cloned().unwrap_or_default())
+    };
+    let (n1, n2, n3, n4) = (name.clone(), name.clone(), name.clone(), name.clone());
+    let style1 = style.clone();
+    let set_emoji = move |e: Option<String>| {
+        let e = e.filter(|e| *e != default_category_icon(&n1));
+        store.set_category_style(&n1, e, style1().color);
+    };
+    let style2 = style.clone();
+    let set_color = move |c: Option<String>| {
+        let c = c.filter(|c| *c != hex_for(default_area_color(&n2)));
+        store.set_category_style(&n2, style2().emoji, c);
+    };
+    let own = RwSignal::new(String::new());
+    view! {
+        <div class="style-picker" on:keydown=move |e| if e.key() == "Escape" { open.set(false); }>
+            <button type="button" class="style-btn" style=move || format!("--c:{}", area_color(&n3))
+                aria-expanded=move || open.get().to_string()
+                aria-label=format!("Symbol und Farbe für {name}")
+                title="Symbol und Farbe"
+                on:click=move |_| open.update(|o| *o = !*o)>
+                {move || category_icon(&n4)}
+            </button>
+            <Show when=move || open.get()>
+                <div class="style-pop" role="dialog" aria-label="Symbol und Farbe">
+                    <p class="style-pop-head">"Symbol"</p>
+                    <div class="emoji-grid">
+                        {EMOJIS.iter().map(|&e| {
+                            let set = set_emoji.clone();
+                            view! { <button type="button" class="emoji-pick" aria-label=format!("Symbol {e}") on:click=move |_| set(Some(e.to_string()))>{e}</button> }
+                        }).collect_view()}
+                    </div>
+                    <form class="emoji-own" on:submit={let set = set_emoji.clone(); move |e| { e.prevent_default(); let v: String = own.get_untracked().trim().chars().take(4).collect(); if !v.is_empty() { set(Some(v)); } own.set(String::new()); }}>
+                        <input class="cat-name-input" placeholder="Eigenes Emoji" aria-label="Eigenes Emoji" maxlength="8" bind:value=own />
+                        <button type="submit" class="btn btn-outline btn-sm">"Übernehmen"</button>
+                    </form>
+                    <p class="style-pop-head">"Farbe"</p>
+                    <div class="color-grid">
+                        {COLORS.iter().map(|&c| {
+                            let set = set_color.clone();
+                            view! { <button type="button" class="color-pick" style=format!("background:{c}") aria-label=format!("Farbe {c}") on:click=move |_| set(Some(c.to_string()))></button> }
+                        }).collect_view()}
+                        <label class="color-pick color-own" title="Eigene Farbe">
+                            <span class="sr-only">"Eigene Farbe"</span>
+                            <input type="color" on:change={let set = set_color.clone(); move |e| set(Some(event_target_value(&e)))} />
+                        </label>
+                    </div>
+                    <div class="style-pop-foot">
+                        <button type="button" class="btn btn-outline btn-sm" on:click={let set_e = set_emoji.clone(); let n = name.clone(); move |_| { set_e(None); store.set_category_style(&n, None, None); }}>"Standard"</button>
+                        <button type="button" class="btn btn-sm btn-primary" on:click=move |_| open.set(false)>"Fertig"</button>
+                    </div>
+                </div>
+            </Show>
+        </div>
+    }
+}
+
 #[component]
 fn CategoryRow(name: String) -> impl IntoView {
     let store = Store::get();
     let n = name.clone();
     let new_name = RwSignal::new(name.clone());
-    let emoji = {
-        let n = n.clone();
-        move || category_icon(&n)
-    };
     let color = Signal::derive({
         let n = n.clone();
         move || hex_for(&area_color(&n))
@@ -59,29 +132,6 @@ fn CategoryRow(name: String) -> impl IntoView {
                 p.category_style(&n)
                     .is_some_and(|s| s.emoji.is_some() || s.color.is_some())
             })
-        }
-    };
-    let current_style = {
-        let n = n.clone();
-        move || {
-            store
-                .profile
-                .with_untracked(|p| p.category_style(&n).cloned().unwrap_or_default())
-        }
-    };
-    let set_emoji = {
-        let (n, cs) = (n.clone(), current_style.clone());
-        move |v: String| {
-            let v: String = v.trim().chars().take(4).collect();
-            let v = Some(v).filter(|v| !v.is_empty() && *v != default_category_icon(&n));
-            store.set_category_style(&n, v, cs().color);
-        }
-    };
-    let set_color = {
-        let (n, cs) = (n.clone(), current_style.clone());
-        move |v: String| {
-            let v = Some(v).filter(|v| *v != hex_for(default_area_color(&n)));
-            store.set_category_style(&n, cs().emoji, v);
         }
     };
     let reset = {
@@ -117,19 +167,7 @@ fn CategoryRow(name: String) -> impl IntoView {
     };
     view! {
         <li class="cat-manage-row" style=move || format!("--c:{}", color.get())>
-            <label class="cat-emoji-field" title="Emoji ändern">
-                <span class="sr-only">{format!("Emoji für {name}")}</span>
-                <input
-                    class="cat-emoji-input"
-                    prop:value=emoji
-                    maxlength="8"
-                    on:change=move |e| set_emoji(event_target_value(&e))
-                />
-            </label>
-            <label class="cat-color-field" title="Farbe ändern">
-                <span class="sr-only">{format!("Farbe für {name}")}</span>
-                <input type="color" prop:value=move || color.get() on:change=move |e| set_color(event_target_value(&e)) />
-            </label>
+            <StylePicker name=name.clone() />
             <form class="cat-name-form" on:submit=move |e| { e.prevent_default(); rename(); }>
                 <label class="sr-only" for=format!("cat-{name}")>{format!("Name von {name}")}</label>
                 <input
@@ -150,6 +188,53 @@ fn CategoryRow(name: String) -> impl IntoView {
                 "Löschen"
             </button>
         </li>
+    }
+}
+
+/// Bereiche (columns of the task page) and which Überkategorie goes where.
+#[component]
+pub fn SpaceManager() -> impl IntoView {
+    let store = Store::get();
+    let spaces = move || store.profile.with(|p| p.space_names());
+    let text = RwSignal::new(spaces().join(", "));
+    view! {
+        <form class="cat-add" on:submit=move |e| { e.prevent_default(); store.set_spaces(&text.get_untracked()); text.set(spaces().join(", ")); }>
+            <label class="sr-only" for="spaces-input">"Bereiche, mit Komma getrennt"</label>
+            <input id="spaces-input" class="cat-name-input cat-add-input" bind:value=text placeholder="Privat, Arbeit" />
+            <button type="submit" class="btn btn-outline btn-sm">"Speichern"</button>
+        </form>
+        <ul class="space-assign">
+            {move || store.tops().into_iter().map(|top| {
+                let current = store.profile.with(|p| p.space_for_top(&top));
+                let t = top.clone();
+                view! {
+                    <li class="space-row">
+                        <span class="area-icon" aria-hidden="true" style=format!("--c:{}", area_color(&top))>{category_icon(&top)}</span>
+                        <span class="space-name">{top.clone()}</span>
+                        <select class="cat-parent" aria-label=format!("Bereich für {top}") prop:value=current.clone()
+                            on:change=move |e| store.set_space_for_top(&t, &event_target_value(&e))>
+                            {spaces().into_iter().map(|sp| { let sel = sp == current; view! { <option value=sp.clone() selected=sel>{sp.clone()}</option> } }).collect_view()}
+                        </select>
+                    </li>
+                }
+            }).collect_view()}
+        </ul>
+    }
+}
+
+/// Which links the sidebar shows.
+#[component]
+pub fn NavManager() -> impl IntoView {
+    let store = Store::get();
+    view! {
+        <div class="nav-manage">
+            {crate::components::sidebar::optional_links().into_iter().map(|l| view! {
+                <label class="nav-check">
+                    <input type="checkbox" prop:checked=move || store.nav_shown(l) on:change=move |_| store.toggle_nav(l) />
+                    {l}
+                </label>
+            }).collect_view()}
+        </div>
     }
 }
 
@@ -194,6 +279,7 @@ fn GroupManager() -> impl IntoView {
                     let (old, old2) = (g.clone(), g.clone());
                     view! {
                         <li class="group-chip">
+                            <StylePicker name=g.clone() />
                             <input class="cat-name-input" aria-label=format!("Name der Überkategorie {g}") bind:value=name
                                 on:change=move |_| store.rename_group(&old, &name.get_untracked()) />
                             <button type="button" class="btn btn-outline btn-sm" aria-label=format!("Überkategorie {g} löschen")

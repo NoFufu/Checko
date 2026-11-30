@@ -242,6 +242,22 @@ async function main() {
       expect(afterReload.join() === afterKey.join(), `Neuladen: ${afterReload.join(', ')}`);
     });
 
+    await flow('Aufgaben: Privat | Arbeit, Alle und Überkategorie-Filter', async () => {
+      await nav(page, 'Aufgaben');
+      const input = page.locator('.task-form input').first();
+      await input.fill('Checkup Bericht #arbeit');
+      await input.press('Enter');
+      await page.waitForTimeout(300);
+      const work = page.locator('.task-columns.split .task-col', { has: page.locator('.list-heading', { hasText: 'Arbeit' }) });
+      await work.locator('.task-row', { hasText: 'Checkup Bericht' }).waitFor();
+      expect(await page.locator('.task-columns.split .task-col').count() === 2, 'nicht in zwei Bereiche geteilt');
+      await page.locator('.segment', { hasText: 'Alle' }).first().click();
+      await page.locator('.all-group', { hasText: 'Checkup Bericht' }).locator('.all-head', { hasText: 'Arbeit' }).waitFor();
+      await page.locator('.nav-sub', { hasText: 'Geplant' }).click();
+      await page.locator('.segment.active', { hasText: 'Geplant' }).waitFor();
+      await page.locator('.segment', { hasText: 'Offen' }).click();
+    });
+
     await flow('Kalender: Doppelklick legt Eintrag an', async () => {
       await nav(page, 'Kalender');
       await page.locator('.cal-day').nth(17).dblclick();
@@ -326,9 +342,12 @@ async function main() {
       await name.fill('Zuhause');
       await name.press('Enter');
       await page.locator('.cat-name-input[id="cat-Zuhause"]').waitFor();
-      const emoji = page.locator('.cat-manage-row', { has: page.locator('[id="cat-Zuhause"]') }).locator('.cat-emoji-input');
-      await emoji.fill('🏡');
-      await emoji.press('Tab');
+      const row = page.locator('.cat-manage-row', { has: page.locator('[id="cat-Zuhause"]') });
+      await row.locator('.style-btn').click();
+      await row.locator('.emoji-own input').fill('🏡');
+      await row.locator('.emoji-own button').click();
+      await row.locator('.color-pick').nth(1).click();
+      await row.locator('.style-pop button', { hasText: 'Fertig' }).click();
       await page.locator('.folder-link', { hasText: 'Zuhause' }).locator('.cat-icon', { hasText: '🏡' }).waitFor();
       await page.locator('label.switch').click();
       await nav(page, 'Heute');
@@ -358,7 +377,7 @@ async function main() {
       await dismissPopups(page);
       await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(300);
       await page.locator('input[aria-label="Neue Überkategorie"]').fill('Checkup-Gruppe'); await page.keyboard.press('Enter');
-      await page.locator('.folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.cat-group-head', { hasText: 'Checkup-Gruppe' }));
+      await page.locator('.folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.cat-group-link', { hasText: 'Checkup-Gruppe' }));
       await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).waitFor({ timeout: 3000 });
       await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.group-head').first());
       await page.waitForTimeout(300);

@@ -28,6 +28,7 @@ pub enum Glyph {
     Repeat,
     ChevronLeft,
     ChevronRight,
+    All,
 }
 
 #[component]
@@ -41,6 +42,7 @@ pub fn Icon(glyph: Glyph, #[prop(default = 24)] size: u32) -> impl IntoView {
         Glyph::Level => "M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9L12 3.5Z",
         Glyph::Streak => "M12 3c1 4-1.5 5-1.5 7.5-1.4 0-2.5-1.2-2.5-2.5C5.8 10 5 12 5 14a7 7 0 1 0 14 0c0-4-3-8-7-11Z",
         Glyph::Pin => "M15 3.5l5.5 5.5-2.4.9-2.9 2.9.3 3.2L8 8.5l3.2.3 2.9-2.9.9-2.4ZM11.8 12.2 4 20",
+        Glyph::All => "M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4Zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4Z",
         Glyph::Add => "M12 5v14M5 12h14",
         Glyph::Search => "M20 20l-4.2-4.2M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z",
         Glyph::Bell => "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0",

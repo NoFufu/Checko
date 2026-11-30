@@ -44,6 +44,54 @@ const MAIN: [Item; 5] = [
     },
 ];
 
+/// Lists like in Microsoft To Do, shown under "Aufgaben" (desktop only).
+pub const SMART: [(&str, &str, Glyph); 3] = [
+    ("meintag", "Mein Tag", Glyph::Sun),
+    ("alle", "Alle", Glyph::All),
+    ("geplant", "Geplant", Glyph::Calendar),
+];
+
+/// Sidebar links that can be switched off in the settings.
+pub fn optional_links() -> Vec<&'static str> {
+    let mut v = vec!["Heute"];
+    v.extend(SMART.iter().map(|(_, l, _)| *l));
+    v.extend(["Kalender", "Notizen", "Einkauf"]);
+    v
+}
+
+fn smart_link(key: &'static str, label: &'static str, glyph: Glyph, store: Store) -> impl IntoView {
+    let query = leptos_router::hooks::use_query_map();
+    let loc = leptos_router::hooks::use_location();
+    let active = move || {
+        loc.pathname.get().ends_with("/aufgaben")
+            && query.with(|q| q.get("ansicht")).as_deref() == Some(key)
+    };
+    let count = move || -> usize {
+        let d = today();
+        store.tasks.with(|t| match key {
+            "meintag" => checko_core::my_day_tasks(t, d)
+                .iter()
+                .filter(|t| t.is_open())
+                .count(),
+            "geplant" => open_tasks(t, None)
+                .iter()
+                .filter(|t| t.due.is_some())
+                .count(),
+            _ => open_tasks(t, None).len(),
+        })
+    };
+    view! {
+        <a href=format!("{BASE}/aufgaben?ansicht={key}") class="nav-item nav-sub" title=label
+            aria-current=move || active().then_some("page")>
+            <Icon glyph=glyph size=18 />
+            <span class="nav-label">{label}</span>
+            <Show when=move || { count() > 0 }>
+                <span class="nav-count">{count}</span>
+            </Show>
+        </a>
+    }
+}
+
 /// MIME type for dragging a category (into/out of an Überkategorie).
 const CAT_DRAG: &str = "application/x-checko-category";
 
@@ -171,7 +219,17 @@ pub fn Sidebar() -> impl IntoView {
                         <span class="nav-label">"Suchen"</span>
                         <kbd>"Strg K"</kbd>
                     </button>
-                    {MAIN.iter().map(|it| nav_link(it, store)).collect_view()}
+                    {MAIN.iter().map(|it| {
+                        let label = it.label;
+                        let main = view! { <Show when=move || label == "Aufgaben" || store.nav_shown(label)>{nav_link(it, store)}</Show> };
+                        let subs = (label == "Aufgaben").then(|| {
+                            SMART
+                                .iter()
+                                .map(|&(k, l, g)| view! { <Show when=move || store.nav_shown(l)>{smart_link(k, l, g, store)}</Show> })
+                                .collect_view()
+                        });
+                        view! { {main} {subs} }
+                    }).collect_view()}
                 </nav>
 
                 <div class="sidebar-divider" role="separator"></div>
@@ -257,11 +315,15 @@ fn CategoryGroup(name: String, items: Vec<String>) -> impl IntoView {
                     store.set_category_parent(&cat, Some(&group));
                 }
             }>
-            <button type="button" class="cat-group-head nav-item" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
-                <span class="group-chevron" class:closed=move || !open.get()><Icon glyph=Glyph::ChevronDown size=14 /></span>
+            <div class="cat-group-row">            <a class="cat-group-link" href=format!("{BASE}/aufgaben?kategorie={}", js_sys::encode_uri_component(&name)) title=format!("Alle Aufgaben in {name}")>
+                <span class="cat-icon" style=format!("--c:{}", area_color(&name))>{crate::ui::category_icon(&name)}</span>
                 <span class="nav-label truncate">{name.clone()}</span>
+            </a>
+            <button type="button" class="cat-group-head nav-item" aria-label=format!("{name} auf- oder zuklappen") aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
+                <span class="group-chevron" class:closed=move || !open.get()><Icon glyph=Glyph::ChevronDown size=14 /></span>
                 <span class="nav-count">{count}</span>
             </button>
+            </div>
             <Show when=move || open.get()>
                 <ul class="cat-group-items">
                     {items.clone().into_iter().map(|n| view! { <CategoryLink name=n /> }).collect_view()}

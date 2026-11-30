@@ -22,8 +22,9 @@ pub fn TodayPage() -> impl IntoView {
     let today_list = move || {
         let a = area.get();
         store.tasks.with(|t| {
-            today_tasks(t, a.as_deref(), today())
+            today_tasks(t, None, today())
                 .into_iter()
+                .filter(|t| store.matches(t, a.as_deref()))
                 .cloned()
                 .collect::<Vec<_>>()
         })
@@ -44,8 +45,10 @@ pub fn TodayPage() -> impl IntoView {
             checko_core::items_between(e, &[], d, d)
                 .into_iter()
                 .filter(|i| {
-                    a.as_deref()
-                        .is_none_or(|a| i.category.as_deref() == Some(a))
+                    a.is_none()
+                        || i.category.as_deref().is_some_and(|c| {
+                            store.profile.with(|p| p.category_matches(c, a.as_deref()))
+                        })
                 })
                 .collect::<Vec<_>>()
         })

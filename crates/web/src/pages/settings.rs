@@ -64,6 +64,16 @@ pub fn SettingsPage() -> impl IntoView {
             </section>
 
             <section class="panel settings-section">
+                <h2 class="section-head"><Icon glyph=Glyph::Tasks size=18 />"Bereiche"</h2>
+                <p class="text-sm text-muted">"Die Aufgaben sind in diese Bereiche geteilt (nebeneinander). Darunter: welche Kategorie in welchen Bereich gehört."</p>
+                <crate::components::categories::SpaceManager />
+            </section>
+            <section class="panel settings-section">
+                <h2 class="section-head"><Icon glyph=Glyph::All size=18 />"Seitenleiste"</h2>
+                <p class="text-sm text-muted">"Welche Einträge unter der Suche stehen."</p>
+                <crate::components::categories::NavManager />
+            </section>
+            <section class="panel settings-section">
                 <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Kategorien"</h2>
                 <p class="text-sm text-muted">"Umbenennen, Emoji und Farbe wählen oder löschen. Gilt für alle Aufgaben und Termine."</p>
                 <crate::components::categories::CategoryManager />

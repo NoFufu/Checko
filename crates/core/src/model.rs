@@ -173,6 +173,12 @@ pub struct Profile {
     pub category_groups: Vec<String>,
     /// Focus mode: XP, level, streak, achievements and confetti are hidden.
     pub focus_mode: bool,
+    /// Bereiche the task page is split into (empty = "Privat", "Arbeit").
+    pub spaces: Vec<String>,
+    /// Top-level category → Bereich, where it differs from the default.
+    pub space_of: Vec<(String, String)>,
+    /// Sidebar links the user switched off (by label, e.g. "Notizen").
+    pub nav_hidden: Vec<String>,
 }
 
 /// Look of one category, chosen by the user.
