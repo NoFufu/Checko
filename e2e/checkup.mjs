@@ -223,11 +223,22 @@ async function main() {
       const first = rows.first();
       const last = rows.last();
       const firstTitle = await first.locator('.task-title').innerText();
+      const before = (await order()).join(', ');
+      await first.scrollIntoViewIfNeeded();
+      await last.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      const a = await first.boundingBox();
       const box = await last.boundingBox();
-      await first.dragTo(last, { targetPosition: { x: 80, y: box.height - 4 } });
-      await page.waitForTimeout(250);
+      const vh = page.viewportSize().height;
+      await page.mouse.move(a.x + 80, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 80, a.y + a.height / 2 + 6, { steps: 4 });
+      await page.mouse.move(box.x + 80, box.y + box.height - 4, { steps: 12 });
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+      await page.waitForTimeout(300);
       const afterDrag = await order();
-      expect(afterDrag[2] === firstTitle, `Ziehen: ${afterDrag.join(', ')}`);
+      expect(afterDrag[2] === firstTitle, `Ziehen: vorher ${before}, nachher ${afterDrag.join(', ')} (zog „${firstTitle}“, Zeile oben ${Math.round(a.y)}, unten ${Math.round(box.y)}, Fensterhöhe ${vh})`);
       // Pfeiltasten am Griff: letzte Zeile wieder nach oben
       const grip = list.locator('.task-row', { hasText: firstTitle }).locator('.row-grip');
       await grip.focus();
