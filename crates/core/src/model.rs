@@ -179,6 +179,9 @@ pub struct Profile {
     pub space_of: Vec<(String, String)>,
     /// Sidebar links the user switched off (by label, e.g. "Notizen").
     pub nav_hidden: Vec<String>,
+    /// How category icons look: "" = coloured tile, "emoji" = plain emoji,
+    /// "punkt" = small coloured dot.
+    pub category_look: String,
 }
 
 /// Look of one category, chosen by the user.

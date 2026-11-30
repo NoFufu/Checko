@@ -24,7 +24,7 @@ pub use calendar::{
 };
 pub use categories::*;
 pub use gamification::{level_for_xp, xp_for_task, LevelProgress};
-pub use heatmap::{heatmap, HeatDay};
+pub use heatmap::{heat_weeks, heatmap, HeatDay};
 pub use ics::{merge_ics, parse_ics, IcsEvent, ImportStats};
 pub use ics_export::write_ics;
 pub use imports::{delete_import, import_batches, ImportBatch};

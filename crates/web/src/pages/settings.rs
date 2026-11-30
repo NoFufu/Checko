@@ -76,6 +76,7 @@ pub fn SettingsPage() -> impl IntoView {
             <section class="panel settings-section">
                 <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Kategorien"</h2>
                 <p class="text-sm text-muted">"Umbenennen, Emoji und Farbe wählen oder löschen. Gilt für alle Aufgaben und Termine."</p>
+                <div class="look-row"><span class="text-sm font-semibold">"Darstellung"</span><crate::components::categories::LookSwitch /></div>
                 <crate::components::categories::CategoryManager />
             </section>
 

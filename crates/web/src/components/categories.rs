@@ -222,6 +222,31 @@ pub fn SpaceManager() -> impl IntoView {
     }
 }
 
+/// Look of the category icons: tile, plain emoji or dot.
+#[component]
+pub fn LookSwitch() -> impl IntoView {
+    let store = Store::get();
+    let opts = [
+        ("", "Kachel"),
+        ("emoji", "Nur Emoji"),
+        ("punkt", "Farbpunkt"),
+    ];
+    view! {
+        <div class="segmented" role="radiogroup" aria-label="Darstellung der Kategorien">
+            {opts.into_iter().map(|(v, l)| {
+                let on = move || store.profile.with(|p| p.category_look == v);
+                view! {
+                    <button type="button" role="radio" class="segment" class:active=on aria-checked=move || on().to_string()
+                        on:click=move |_| store.profile.update(|p| { p.category_look = v.to_string(); p.updated_at = Some(crate::time::now()); })>
+                        <span class=format!("look-demo look-demo-{}", if v.is_empty() { "kachel" } else { v }) aria-hidden="true">"🛁"</span>
+                        {l}
+                    </button>
+                }
+            }).collect_view()}
+        </div>
+    }
+}
+
 /// Which links the sidebar shows.
 #[component]
 pub fn NavManager() -> impl IntoView {

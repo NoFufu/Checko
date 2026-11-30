@@ -144,20 +144,12 @@ pub fn TodayPage() -> impl IntoView {
                 </aside>
             </div>
 
-            <section class="play-zone" aria-label=move || if store.focus() { "Kategorien" } else { "Fortschritt und Kategorien" }>
-                <div class="play-grid" class:play-focus=move || store.focus()>
-                    <Show when=move || !store.focus()>
-                    <div class="play-main">
-                        <SectionHead icon=Glyph::Streak title="Fortschritt" />
-                        <ProgressCard />
-                    </div>
-                    </Show>
-                    <div class="play-side">
-                        <SectionHead icon=Glyph::Pin title="Kategorien" />
-                        <CategoryArcs />
-                    </div>
-                </div>
-            </section>
+            <Show when=move || !store.focus()>
+                <section class="play-zone" aria-label="Fortschritt">
+                    <SectionHead icon=Glyph::Streak title="Fortschritt" />
+                    <ProgressCard />
+                </section>
+            </Show>
         </div>
     }
 }
@@ -237,22 +229,27 @@ const MONTH_SHORT: [&str; 12] = [
 ];
 const HEAT_WEEKS: u32 = 26;
 
-/// GitHub-style grid: done tasks per day of the last six months, details on hover.
+/// GitHub-style grid: done tasks per day since you started (max. six months), details on hover.
 #[component]
 fn Heatmap() -> impl IntoView {
     let store = Store::get();
     let days = Memo::new(move |_| {
-        store
-            .tasks
-            .with(|t| checko_core::heatmap(t, today(), HEAT_WEEKS))
+        store.tasks.with(|t| {
+            checko_core::heatmap(
+                t,
+                today(),
+                checko_core::heat_weeks(t, today(), 5, HEAT_WEEKS),
+            )
+        })
     });
+    let weeks = move || days.with(|d| d.len().div_ceil(7));
     let hover = RwSignal::new(None::<usize>);
     let total = move || days.with(|d| d.iter().map(|d| d.count).sum::<u32>());
     // month name above the first column that starts in a new month
     let months = move || {
         days.with(|d| {
             let mut last = 0;
-            (0..HEAT_WEEKS as usize)
+            (0..d.len().div_ceil(7))
                 .filter_map(|w| {
                     let day = d.get(w * 7)?;
                     let m = day.date.month();
@@ -283,7 +280,7 @@ fn Heatmap() -> impl IntoView {
             if day.titles.len() > 4 {
                 list.push(format!("+{} weitere", day.titles.len() - 4));
             }
-            let flip = col as u32 > HEAT_WEEKS * 2 / 3;
+            let flip = col > weeks() * 2 / 3;
             Some(view! {
                 <div class="heat-tip" class:flip=flip style=format!("grid-column:{};grid-row:{}", col + 1, row + 1)>
                     <p class="heat-tip-head">{head}</p>
@@ -294,13 +291,13 @@ fn Heatmap() -> impl IntoView {
     };
     view! {
         <div class="heatmap" on:mouseleave=move |_| hover.set(None)>
-            <p class="sr-only">{move || format!("{} Aufgaben in den letzten sechs Monaten erledigt.", total())}</p>
-            <div class="heat-months" aria-hidden="true" style=format!("--weeks:{HEAT_WEEKS}")>
+            <p class="sr-only">{move || format!("{} Aufgaben erledigt, seit du Checko nutzt.", total())}</p>
+            <div class="heat-months" aria-hidden="true" style=move || format!("--weeks:{}", weeks())>
                 {move || months().into_iter().map(|(w, m)| view! { <span style=format!("grid-column:{}", w + 1)>{m}</span> }).collect_view()}
             </div>
             <div class="heat-body" aria-hidden="true">
                 <div class="heat-days"><span></span><span>"Mo"</span><span></span><span>"Mi"</span><span></span><span>"Fr"</span><span></span></div>
-                <div class="heat-grid" style=format!("--weeks:{HEAT_WEEKS}")>
+                <div class="heat-grid" style=move || format!("--weeks:{}", weeks())>
                     {move || days.get().into_iter().enumerate().map(|(i, d)| view! {
                         <span class=format!("heat-cell l{}", d.level) class:today=d.date == today()
                             on:mouseenter=move |_| hover.set(Some(i))></span>
@@ -442,78 +439,6 @@ fn AchievementGrid() -> impl IntoView {
 }
 
 /// Categories as simple concentric half circles: arc length = share done.
-#[component]
-fn CategoryArcs() -> impl IntoView {
-    let store = Store::get();
-    let stats = move || {
-        let mut v = store.tasks.with(|t| checko_core::category_stats(t));
-        v.retain(|(_, open, _)| *open > 0);
-        v.sort_by_key(|(_, open, _)| std::cmp::Reverse(*open));
-        v.truncate(4);
-        v
-    };
-    view! {
-        <section class="panel arcs-panel">
-            <Show
-                when=move || !stats().is_empty()
-                fallback=|| view! { <p class="text-sm text-muted">"Noch keine Kategorien mit offenen Aufgaben."</p> }
-            >
-                {move || {
-                    let s = stats();
-                    let arcs = s
-                        .iter()
-                        .enumerate()
-                        .map(|(i, (name, open, done))| {
-                            let r = 92.0 - i as f64 * 15.0;
-                            let pct = (*done * 100 / (open + done).max(1)) as f64;
-                            let d = format!("M{} 104 A{r} {r} 0 0 1 {} 104", 110.0 - r, 110.0 + r);
-                            let color = crate::ui::area_color(name);
-                            view! {
-                                <path class="arc-track" d=d.clone() />
-                                <path
-                                    class="arc-bar"
-                                    d=d
-                                    pathLength="100"
-                                    stroke=color
-                                    stroke-dasharray=format!("{} 100", pct.max(1.5))
-                                    style=format!("animation-delay:{}ms", i * 90)
-                                />
-                            }
-                        })
-                        .collect_view();
-                    let legend = s
-                        .into_iter()
-                        .map(|(name, open, done)| {
-                            let color = crate::ui::area_color(&name);
-                            let pct = done * 100 / (open + done).max(1);
-                            let href = format!("{}/aufgaben?kategorie={}", crate::BASE, js_sys::encode_uri_component(&name));
-                            view! {
-                                <li>
-                                    <a class="arc-legend" href=href>
-                                        <span class="arc-dot" style=format!("background:{color}")></span>
-                                        <span class="flex-1 truncate">{name.clone()}</span>
-                                        <span class="text-muted">{open} " offen"</span>
-                                        <span class="arc-pct">{pct} "%"</span>
-                                    </a>
-                                </li>
-                            }
-                        })
-                        .collect_view();
-                    view! {
-                        <svg viewBox="0 0 220 118" class="arcs-svg" role="img" aria-label="Erledigt pro Kategorie">
-                            {arcs}
-                            <text x="8" y="116" class="arc-tick">"0%"</text>
-                            <text x="110" y="8" class="arc-tick" text-anchor="middle">"50%"</text>
-                            <text x="212" y="116" class="arc-tick" text-anchor="end">"100%"</text>
-                        </svg>
-                        <ul class="arc-list">{legend}</ul>
-                    }
-                }}
-            </Show>
-        </section>
-    }
-}
-
 #[component]
 fn SectionHead(icon: Glyph, title: &'static str) -> impl IntoView {
     view! {
