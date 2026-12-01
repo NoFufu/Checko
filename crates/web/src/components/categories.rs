@@ -53,15 +53,38 @@ const COLORS: [&str; 10] = [
 /// To Do: a button with the current icon opens a grid of emojis and colours.
 #[component]
 pub fn StylePicker(name: String) -> impl IntoView {
-    let store = Store::get();
     let open = RwSignal::new(false);
+    let (n3, n4, n5) = (name.clone(), name.clone(), name.clone());
+    view! {
+        <div class="style-picker" on:keydown=move |e| if e.key() == "Escape" { open.set(false); }>
+            <button type="button" class="style-btn" style=move || format!("--c:{}", area_color(&n3))
+                aria-expanded=move || open.get().to_string()
+                aria-label=format!("Symbol und Farbe für {name}")
+                title="Symbol und Farbe"
+                on:click=move |_| open.update(|o| *o = !*o)>
+                {move || category_icon(&n4)}
+            </button>
+            <Show when=move || open.get()>
+                <div class="style-pop" role="dialog" aria-label="Symbol und Farbe">
+                    <StyleGrid name=n5.clone() on_done=Callback::new(move |_| open.set(false)) />
+                </div>
+            </Show>
+        </div>
+    }
+}
+
+/// Emoji grid, own emoji, colours and "Standard"/"Fertig" – used by the
+/// picker in the settings and by the sidebar menu.
+#[component]
+pub fn StyleGrid(name: String, on_done: Callback<()>) -> impl IntoView {
+    let store = Store::get();
     let n = name.clone();
     let style = move || {
         store
             .profile
             .with(|p| p.category_style(&n).cloned().unwrap_or_default())
     };
-    let (n1, n2, n3, n4) = (name.clone(), name.clone(), name.clone(), name.clone());
+    let (n1, n2) = (name.clone(), name.clone());
     let style1 = style.clone();
     let set_emoji = move |e: Option<String>| {
         let e = e.filter(|e| *e != default_category_icon(&n1));
@@ -74,44 +97,31 @@ pub fn StylePicker(name: String) -> impl IntoView {
     };
     let own = RwSignal::new(String::new());
     view! {
-        <div class="style-picker" on:keydown=move |e| if e.key() == "Escape" { open.set(false); }>
-            <button type="button" class="style-btn" style=move || format!("--c:{}", area_color(&n3))
-                aria-expanded=move || open.get().to_string()
-                aria-label=format!("Symbol und Farbe für {name}")
-                title="Symbol und Farbe"
-                on:click=move |_| open.update(|o| *o = !*o)>
-                {move || category_icon(&n4)}
-            </button>
-            <Show when=move || open.get()>
-                <div class="style-pop" role="dialog" aria-label="Symbol und Farbe">
-                    <p class="style-pop-head">"Symbol"</p>
-                    <div class="emoji-grid">
-                        {EMOJIS.iter().map(|&e| {
-                            let set = set_emoji.clone();
-                            view! { <button type="button" class="emoji-pick" aria-label=format!("Symbol {e}") on:click=move |_| set(Some(e.to_string()))>{e}</button> }
-                        }).collect_view()}
-                    </div>
-                    <form class="emoji-own" on:submit={let set = set_emoji.clone(); move |e| { e.prevent_default(); let v: String = own.get_untracked().trim().chars().take(4).collect(); if !v.is_empty() { set(Some(v)); } own.set(String::new()); }}>
-                        <input class="cat-name-input" placeholder="Eigenes Emoji" aria-label="Eigenes Emoji" maxlength="8" bind:value=own />
-                        <button type="submit" class="btn btn-outline btn-sm">"Übernehmen"</button>
-                    </form>
-                    <p class="style-pop-head">"Farbe"</p>
-                    <div class="color-grid">
-                        {COLORS.iter().map(|&c| {
-                            let set = set_color.clone();
-                            view! { <button type="button" class="color-pick" style=format!("background:{c}") aria-label=format!("Farbe {c}") on:click=move |_| set(Some(c.to_string()))></button> }
-                        }).collect_view()}
-                        <label class="color-pick color-own" title="Eigene Farbe">
-                            <span class="sr-only">"Eigene Farbe"</span>
-                            <input type="color" on:change={let set = set_color.clone(); move |e| set(Some(event_target_value(&e)))} />
-                        </label>
-                    </div>
-                    <div class="style-pop-foot">
-                        <button type="button" class="btn btn-outline btn-sm" on:click={let set_e = set_emoji.clone(); let n = name.clone(); move |_| { set_e(None); store.set_category_style(&n, None, None); }}>"Standard"</button>
-                        <button type="button" class="btn btn-sm btn-primary" on:click=move |_| open.set(false)>"Fertig"</button>
-                    </div>
-                </div>
-            </Show>
+        <p class="style-pop-head">"Symbol"</p>
+        <div class="emoji-grid">
+            {EMOJIS.iter().map(|&e| {
+                let set = set_emoji.clone();
+                view! { <button type="button" class="emoji-pick" aria-label=format!("Symbol {e}") on:click=move |_| set(Some(e.to_string()))>{e}</button> }
+            }).collect_view()}
+        </div>
+        <form class="emoji-own" on:submit={let set = set_emoji.clone(); move |e| { e.prevent_default(); let v: String = own.get_untracked().trim().chars().take(4).collect(); if !v.is_empty() { set(Some(v)); } own.set(String::new()); }}>
+            <input class="cat-name-input" placeholder="Eigenes Emoji" aria-label="Eigenes Emoji" maxlength="8" bind:value=own />
+            <button type="submit" class="btn btn-outline btn-sm">"Übernehmen"</button>
+        </form>
+        <p class="style-pop-head">"Farbe"</p>
+        <div class="color-grid">
+            {COLORS.iter().map(|&c| {
+                let set = set_color.clone();
+                view! { <button type="button" class="color-pick" style=format!("background:{c}") aria-label=format!("Farbe {c}") on:click=move |_| set(Some(c.to_string()))></button> }
+            }).collect_view()}
+            <label class="color-pick color-own" title="Eigene Farbe">
+                <span class="sr-only">"Eigene Farbe"</span>
+                <input type="color" on:change={let set = set_color.clone(); move |e| set(Some(event_target_value(&e)))} />
+            </label>
+        </div>
+        <div class="style-pop-foot">
+            <button type="button" class="btn btn-outline btn-sm" on:click={let set_e = set_emoji.clone(); let n = name.clone(); move |_| { set_e(None); store.set_category_style(&n, None, None); }}>"Standard"</button>
+            <button type="button" class="btn btn-sm btn-primary" on:click=move |_| on_done.run(())>"Fertig"</button>
         </div>
     }
 }

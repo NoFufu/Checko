@@ -2,7 +2,11 @@ use leptos::prelude::*;
 use leptos_router::components::A;
 
 use super::icon::{Glyph, Icon};
+use super::categories::StyleGrid;
 use super::logo::Logo;
+use super::ui::alert_dialog::AlertDialog;
+use super::ui::popover::{Popover, PopoverContent};
+use super::ui::tooltip::Tooltip;
 use super::task_item::DRAG_TYPE;
 use crate::store::Store;
 use crate::time::today;
@@ -239,10 +243,9 @@ pub fn Sidebar() -> impl IntoView {
                             }
                         }
                         aria-expanded=move || cats_open.get().to_string()
-                        title="Kategorien"
                         on:click=move |_| cats_open.update(|o| *o = !*o)
                     >
-                        <Icon glyph=Glyph::Pin size=20 />
+                        <Tooltip id="tip-cats" text="Kategorien: Klick filtert die Aufgaben. Ziehe eine Aufgabe auf eine Kategorie, um sie einzuordnen."><Icon glyph=Glyph::Pin size=20 /></Tooltip>
                         <span class="nav-label">"Kategorien"</span>
                         <span class="group-chevron" class:closed=move || !cats_open.get()><Icon glyph=Glyph::ChevronDown size=16 /></span>
                     </button>
@@ -334,37 +337,134 @@ fn CategoryGroup(name: String, items: Vec<String>) -> impl IntoView {
     }
 }
 
-/// "+ Neue Kategorie" at the end of the list.
+/// "+ Neue Kategorie" at the end of the list: a popover with name and emoji.
 #[component]
 fn NewCategory() -> impl IntoView {
     let store = Store::get();
-    let editing = RwSignal::new(false);
+    let open = RwSignal::new(false);
     let text = RwSignal::new(String::new());
+    let emoji = RwSignal::new(String::new());
     let save = move || {
         let t = text.get_untracked();
-        if !t.trim().is_empty() {
-            store.new_category(&t);
+        let name = t.trim().trim_start_matches('#').trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let existed = store.areas().contains(&name);
+        store.new_category(&name);
+        let e: String = emoji.get_untracked().trim().chars().take(4).collect();
+        if !existed && !e.is_empty() {
+            store.set_category_style(&name, Some(e), None);
         }
         text.set(String::new());
-        editing.set(false);
+        emoji.set(String::new());
+        open.set(false);
     };
     view! {
-        <Show
-            when=move || editing.get()
-            fallback=move || view! {
-                <button type="button" class="nav-item new-cat" on:click=move |_| editing.set(true)>
+        <div class="cat-new-pop">
+            <Popover open=open>
+                <button type="button" class="nav-item new-cat" aria-haspopup="dialog" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
                     <Icon glyph=Glyph::Add size=16 />
                     <span class="nav-label">"Neue Kategorie"</span>
                 </button>
-            }
-        >
-            <form class="new-cat-form" on:submit=move |e| { e.prevent_default(); save(); }>
-                <input class="new-cat-input" autofocus=true placeholder="Name, z. B. Garten" aria-label="Name der neuen Kategorie"
-                    bind:value=text
-                    on:blur=move |_| save()
-                    on:keydown=move |e| if e.key() == "Escape" { text.set(String::new()); editing.set(false); } />
-            </form>
-        </Show>
+                <PopoverContent label="Neue Kategorie">
+                    <form class="cat-new-form" on:submit=move |e| { e.prevent_default(); save(); }>
+                        <label class="style-pop-head" for="new-cat-name">"Name"</label>
+                        <input id="new-cat-name" class="cat-name-input" placeholder="z. B. Garten" bind:value=text />
+                        <label class="style-pop-head" for="new-cat-emoji">"Emoji (optional)"</label>
+                        <input id="new-cat-emoji" class="cat-name-input" placeholder="🌿" maxlength="8" bind:value=emoji />
+                        <div class="style-pop-foot">
+                            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| open.set(false)>"Abbrechen"</button>
+                            <button type="submit" class="btn btn-sm btn-primary">"Anlegen"</button>
+                        </div>
+                    </form>
+                </PopoverContent>
+            </Popover>
+        </div>
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum MenuMode {
+    List,
+    Rename,
+    Style,
+}
+
+/// The "⋯" menu of a category: rename, icon/colour, delete (with confirmation).
+#[component]
+fn CategoryMenu(name: String) -> impl IntoView {
+    let store = Store::get();
+    let open = RwSignal::new(false);
+    let mode = RwSignal::new(MenuMode::List);
+    let confirm = RwSignal::new(false);
+    let new_name = RwSignal::new(name.clone());
+    Effect::new(move |_| if open.get() { mode.set(MenuMode::List); });
+    // after a switch the clicked button is gone: move the focus into the new view
+    Effect::new(move |_| {
+        mode.track();
+        set_timeout(
+            || {
+                let first = web_sys::window()
+                    .and_then(|w| w.document())
+                    .and_then(|d| d.query_selector(".cat-menu .pop-panel input, .cat-menu .pop-panel button").ok().flatten());
+                if let Some(el) = first.and_then(|e| wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(e).ok()) {
+                    let _ = el.focus();
+                }
+            },
+            std::time::Duration::from_millis(0),
+        );
+    });
+    let (n_rename, n_style, n_del, n_label) = (name.clone(), name.clone(), name.clone(), name.clone());
+    let delete_name = name.clone();
+    let reset_name = name.clone();
+    view! {
+        <div class="cat-menu">
+            <Popover open=open>
+                <button type="button" class="cat-menu-btn" aria-haspopup="menu" aria-expanded=move || open.get().to_string()
+                    aria-label=format!("Menü für {n_label}")
+                    on:click=move |e| { e.stop_propagation(); new_name.set(reset_name.clone()); open.update(|o| *o = !*o); }>
+                    "⋯"
+                </button>
+                <PopoverContent label="Kategorie-Menü" align_end=true>
+                    {let n_rename = n_rename.clone(); let n_style = n_style.clone(); move || match mode.get() {
+                        MenuMode::List => view! {
+                            <ul class="pop-list" role="menu">
+                                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| mode.set(MenuMode::Rename)>"Umbenennen"</button></li>
+                                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| mode.set(MenuMode::Style)>"Symbol und Farbe"</button></li>
+                                <li role="none"><button type="button" role="menuitem" class="pop-item danger" on:click=move |_| { open.set(false); confirm.set(true); }>"Löschen"</button></li>
+                            </ul>
+                        }.into_any(),
+                        MenuMode::Rename => {
+                            let old = n_rename.clone();
+                            view! {
+                                <form class="cat-pop-form" on:submit=move |e| {
+                                    e.prevent_default();
+                                    let v = new_name.get_untracked();
+                                    if !v.trim().is_empty() { store.rename_category_everywhere(&old, &v); }
+                                    open.set(false);
+                                }>
+                                    <input class="cat-name-input" aria-label="Neuer Name" bind:value=new_name />
+                                    <button type="submit" class="btn btn-sm btn-primary">"OK"</button>
+                                </form>
+                            }.into_any()
+                        }
+                        MenuMode::Style => view! {
+                            <div class="cat-style-body">
+                                <StyleGrid name=n_style.clone() on_done=Callback::new(move |_| open.set(false)) />
+                            </div>
+                        }.into_any(),
+                    }}
+                </PopoverContent>
+            </Popover>
+            <AlertDialog
+                open=confirm
+                title=format!("„{n_del}“ löschen?")
+                description="Die Kategorie wird entfernt. Aufgaben und Termine darin bleiben erhalten."
+                confirm_label="Löschen"
+                on_confirm=Callback::new(move |_| store.delete_category_everywhere(&delete_name))
+            />
+        </div>
     }
 }
 
@@ -385,6 +485,7 @@ fn CategoryLink(name: String) -> impl IntoView {
     let style = format!("--c:{}", area_color(&name));
     let icon = crate::ui::category_icon(&name);
     let title = name.clone();
+    let menu_name = name.clone();
     view! {
         <li
             class="folder"
@@ -419,6 +520,7 @@ fn CategoryLink(name: String) -> impl IntoView {
                     <span class="nav-count">{count}</span>
                 </Show>
             </a>
+            <CategoryMenu name=menu_name />
         </li>
     }
 }
