@@ -73,6 +73,7 @@ fn App() -> impl IntoView {
                 </main>
             </div>
             <ToastHost />
+            <components::reminder_cards::ReminderCards />
             <QuickAddDialog />
             <TaskDetail />
             <EventDetail />

@@ -100,6 +100,9 @@ pub struct Task {
     /// Reminder: minutes before the due time (all-day: before 09:00). `None` = off.
     #[serde(default)]
     pub remind: Option<u32>,
+    /// Further reminders (minutes before), besides `remind`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remind_more: Vec<u32>,
     /// Day the task was added to "Mein Tag" (only counts on that day).
     #[serde(default)]
     pub my_day: Option<NaiveDate>,
@@ -130,6 +133,7 @@ impl Task {
             recurrence: None,
             appointment: None,
             remind: None,
+            remind_more: Vec::new(),
             my_day: None,
             order: None,
         }

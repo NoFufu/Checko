@@ -6,6 +6,7 @@ use leptos_router::hooks::use_navigate;
 
 use super::icon::{Glyph, Icon};
 use super::sortable;
+use super::ui::alert_dialog::AlertDialog;
 use crate::store::Store;
 use crate::time::{due_label, today};
 use crate::ui::{area_color, priority_class, priority_name};
@@ -98,7 +99,8 @@ pub fn TaskItem(
     let (steps_done, steps_total) = task.step_progress();
     let has_notes = !task.notes.trim().is_empty();
     let repeat = task.recurrence.map(|r| r.label());
-    let reminder = task.remind.is_some();
+    let reminder = task.remind.is_some() || !task.remind_more.is_empty();
+    let confirm_purge = RwSignal::new(false);
     let title = task.title.clone();
     let grip_label = format!(
         "Reihenfolge ändern: „{}“. Pfeiltaste hoch oder runter.",
@@ -191,20 +193,16 @@ pub fn TaskItem(
                         <button type="button" class="btn btn-outline btn-sm" on:click=move |_| store.restore(id)>
                             "Wiederherstellen"
                         </button>
-                        <button
-                            type="button"
-                            class="btn btn-danger btn-sm"
-                            on:click=move |_| {
-                                let ok = web_sys::window()
-                                    .and_then(|w| w.confirm_with_message("Diese Aufgabe endgültig löschen?").ok())
-                                    .unwrap_or(false);
-                                if ok {
-                                    store.purge(id);
-                                }
-                            }
-                        >
+                        <button type="button" class="btn btn-danger btn-sm" on:click=move |_| confirm_purge.set(true)>
                             "Endgültig löschen"
                         </button>
+                        <AlertDialog
+                            open=confirm_purge
+                            title="Endgültig löschen?"
+                            description="Die Aufgabe ist danach weg. Das lässt sich nicht rückgängig machen."
+                            confirm_label="Endgültig löschen"
+                            on_confirm=Callback::new(move |_| store.purge(id))
+                        />
                     }
                         .into_any()
                 } else {

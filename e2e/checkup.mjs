@@ -177,6 +177,41 @@ async function main() {
       expect(!(await page.locator('.task-row', { hasText: 'Zahnarzt' }).locator('.appt-time').count()), 'Ist nach Umschalten noch ein Termin');
     });
 
+    await flow('Erinnerung: Karte mit „Später“-Menü, „Erledigt“ und Löschen mit Bestätigung', async () => {
+      // Headless-Chrome meldet Benachrichtigungen als gesperrt – für den Test als erlaubt ausgeben
+      await ctx.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted' }));
+      await nav(page, 'Aufgaben');
+      const hhmm = new Date(Date.now() - 2 * 60000).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+      const input = page.locator('.page input[aria-label="Neue Aufgabe"]').first();
+      await input.fill(`Karte testen heute ${hhmm}`);
+      await input.press('Enter');
+      await page.locator('.task-row', { hasText: 'Karte testen' }).click();
+      const drawer = page.locator('.drawer');
+      await drawer.waitFor();
+      await drawer.locator('.chip-add').click();
+      await page.locator('.pop-panel .pop-item', { hasText: 'Zum Zeitpunkt' }).click();
+      await page.keyboard.press('Escape');
+      await page.reload();
+      const card = page.locator('.reminder-card', { hasText: 'Karte testen' });
+      await card.waitFor();
+      await card.getByRole('button', { name: 'Später' }).click();
+      await page.locator('.pop-item', { hasText: 'In 10 Min.' }).waitFor();
+      await page.keyboard.press('Escape');
+      await card.getByRole('button', { name: 'Erledigt' }).click();
+      await card.waitFor({ state: 'detached' });
+      await page.locator('.segment', { hasText: 'Erledigt' }).click();
+      await page.locator('.task-row', { hasText: 'Karte testen' }).click();
+      await page.locator('.drawer .drawer-foot button', { hasText: 'Löschen' }).click();
+      const alert = page.locator('[role="alertdialog"]');
+      await alert.waitFor();
+      await alert.getByRole('button', { name: 'Abbrechen' }).click();
+      await alert.waitFor({ state: 'detached' });
+      await page.locator('.drawer .drawer-foot button', { hasText: 'Löschen' }).click();
+      await alert.getByRole('button', { name: 'In den Papierkorb' }).click();
+      await page.locator('.task-row', { hasText: 'Karte testen' }).waitFor({ state: 'detached' });
+      await page.locator('.segment', { hasText: 'Offen' }).click();
+    });
+
     await flow('Geplant: Aufgaben nach Datum gruppiert', async () => {
       await nav(page, 'Aufgaben');
       const input = page.locator('.task-form input').first();
@@ -320,11 +355,24 @@ async function main() {
       await drawer.waitFor();
       await drawer.locator('textarea.drawer-title').fill('Elternabend Grundschule');
       await drawer.locator('textarea.drawer-title').press('Enter');
-      await drawer.locator('select[aria-label="Erinnerung"]').selectOption('15');
+      // 1. feste Erinnerung, 2. eigene Zeit (2 Stunden) – beide als Chips
+      await drawer.locator('.chip-add').click();
+      await page.locator('.pop-panel .pop-item', { hasText: '15 Min. vorher' }).click();
+      await drawer.locator('.chip-add').click();
+      await page.locator('.pop-custom input[aria-label="Anzahl"]').fill('2');
+      await page.locator('.pop-custom select[aria-label="Einheit"]').selectOption('60');
+      await page.locator('.pop-custom button[type="submit"]').click();
+      await drawer.locator('.chip-remind', { hasText: '2 Std. vorher' }).waitFor();
+      await drawer.locator('.chip-remind', { hasText: '15 Min. vorher' }).waitFor();
+      // eine wieder entfernen
+      await drawer.locator('.chip-remind', { hasText: '15 Min. vorher' }).locator('.chip-x').click();
+      await drawer.locator('.chip-remind', { hasText: '15 Min. vorher' }).waitFor({ state: 'detached' });
+      await drawer.locator('.chip-add').click();
+      await page.locator('.pop-panel .pop-item', { hasText: '30 Min. vorher' }).click();
       await page.keyboard.press('Escape');
       await page.locator('.cal-chip', { hasText: 'Elternabend Grundschule' }).first().waitFor();
-      const remind = await page.evaluate(() => JSON.parse(localStorage.getItem('checko.events.v1') || '[]').find((e) => e.title === 'Elternabend Grundschule')?.remind);
-      expect(remind === 15, `Erinnerung nicht gespeichert (${remind})`);
+      const ev = await page.evaluate(() => JSON.parse(localStorage.getItem('checko.events.v1') || '[]').find((e) => e.title === 'Elternabend Grundschule'));
+      expect(ev?.remind === 120 && JSON.stringify(ev.remind_more) === '[30]', `Erinnerungen nicht gespeichert (${ev?.remind} ${JSON.stringify(ev?.remind_more)})`);
     });
 
     await flow('Kalender-Datei (.ics) importieren, erneuter Import ohne Doppelungen', async () => {

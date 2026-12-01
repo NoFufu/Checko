@@ -243,6 +243,7 @@ pub fn complete_task(
             next.due_time = t.due_time;
             next.appointment = t.appointment;
             next.remind = t.remind;
+            next.remind_more = t.remind_more.clone();
             next.recurrence = Some(r);
             next.steps = t
                 .steps

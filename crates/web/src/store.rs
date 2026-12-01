@@ -79,6 +79,8 @@ pub struct NewTask {
     pub appointment: Option<bool>,
     /// Reminder minutes before (see `Task::remind`).
     pub remind: Option<u32>,
+    /// Further reminders (see `Task::remind_more`).
+    pub remind_more: Vec<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -101,6 +103,8 @@ pub struct Store {
     pub event_detail: RwSignal<Option<Uuid>>,
     /// Celebrations waiting to be shown (first one is visible).
     pub celebrations: RwSignal<Vec<Celebration>>,
+    /// Reminders that fired and wait for "Erledigt" / "Später".
+    pub due_reminders: RwSignal<Vec<crate::notify::DueReminder>>,
 }
 
 impl Store {
@@ -119,6 +123,7 @@ impl Store {
             detail: RwSignal::new(None),
             event_detail: RwSignal::new(None),
             celebrations: RwSignal::new(Vec::new()),
+            due_reminders: RwSignal::new(Vec::new()),
         };
         Effect::new(move |_| store.tasks.with(|t| save(TASKS_KEY, t)));
         Effect::new(move |_| store.profile.with(|p| save(PROFILE_KEY, p)));
@@ -242,6 +247,7 @@ impl Store {
         t.recurrence = new.recurrence;
         t.appointment = new.appointment;
         t.remind = new.remind;
+        t.remind_more = new.remind_more;
         // Confirm where the task went when it is not for today.
         if let Some(d) = t.due.filter(|d| *d != today()) {
             let mut when = crate::time::due_label(d, today());

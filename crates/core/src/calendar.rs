@@ -147,6 +147,9 @@ pub struct Event {
     /// Reminder: minutes before the start (all-day: before 09:00). `None` = off.
     #[serde(default)]
     pub remind: Option<u32>,
+    /// Further reminders (minutes before), besides `remind`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remind_more: Vec<u32>,
     /// UID from an imported calendar file, so a re-import updates instead of duplicating.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_uid: Option<String>,
@@ -167,6 +170,7 @@ impl Event {
             notes: String::new(),
             recurrence: None,
             remind: None,
+            remind_more: Vec::new(),
             source_uid: None,
             source_name: None,
         }
@@ -204,6 +208,8 @@ pub struct CalendarItem {
     pub appointment: bool,
     /// Minutes before the start to send a reminder.
     pub remind: Option<u32>,
+    /// Further reminders (minutes before the start).
+    pub remind_more: Vec<u32>,
 }
 
 /// Events and due tasks between two dates, sorted by date and time
@@ -230,6 +236,7 @@ pub fn items_between(
                 repeats: e.recurrence.is_some(),
                 appointment: true,
                 remind: e.remind,
+                remind_more: e.remind_more.clone(),
             });
         }
     }
@@ -251,6 +258,7 @@ pub fn items_between(
             repeats: t.recurrence.is_some(),
             appointment: t.is_appointment(),
             remind: t.remind,
+            remind_more: t.remind_more.clone(),
         });
     }
     // per day: open before done, all-day before timed, then by time
@@ -292,6 +300,38 @@ pub fn shift_month(d: NaiveDate, delta: i32) -> NaiveDate {
     }
 }
 
+/// All reminder offsets (minutes before) of an item: the first one plus the
+/// further ones, sorted, without doubles. Biggest offset (earliest) first.
+pub fn all_reminds(first: Option<u32>, more: &[u32]) -> Vec<u32> {
+    let mut v: Vec<u32> = first.into_iter().chain(more.iter().copied()).collect();
+    v.sort_unstable_by(|a, b| b.cmp(a));
+    v.dedup();
+    v
+}
+
+/// Splits a list of offsets back into `(remind, remind_more)`.
+pub fn split_reminds(list: &[u32]) -> (Option<u32>, Vec<u32>) {
+    let v = all_reminds(None, list);
+    match v.split_first() {
+        Some((first, rest)) => (Some(*first), rest.to_vec()),
+        None => (None, Vec::new()),
+    }
+}
+
+/// Short German text for an offset, e.g. "15 Min. vorher", "1 Tag vorher".
+pub fn remind_label(minutes: u32) -> String {
+    match minutes {
+        0 => "Zum Zeitpunkt".to_string(),
+        m if m % 1440 == 0 => {
+            let d = m / 1440;
+            format!("{d} {} vorher", if d == 1 { "Tag" } else { "Tage" })
+        }
+        m if m % 60 == 0 => format!("{} Std. vorher", m / 60),
+        m if m > 60 => format!("{} Std. {} Min. vorher", m / 60, m % 60),
+        m => format!("{m} Min. vorher"),
+    }
+}
+
 /// Reference time for all-day items when computing reminders.
 pub const ALL_DAY_REMINDER: (u32, u32) = (9, 0);
 
@@ -320,26 +360,35 @@ pub fn reminders_between(
     // a reminder can be up to a few days before the item, so look ahead
     let from = after.date();
     let to = until.date() + Duration::days(8);
-    let mut out: Vec<Reminder> = items_between(events, tasks, from, to)
+    let (h, m) = ALL_DAY_REMINDER;
+    let mut out: Vec<Reminder> = Vec::new();
+    for i in items_between(events, tasks, from, to)
         .into_iter()
         .filter(|i| !i.done)
-        .filter_map(|i| {
-            let minutes = i.remind?;
-            let (h, m) = ALL_DAY_REMINDER;
-            let start = i
-                .start
-                .unwrap_or_else(|| NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default());
+    {
+        let start = i
+            .start
+            .unwrap_or_else(|| NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default());
+        for minutes in all_reminds(i.remind, &i.remind_more) {
             let at = i.date.and_time(start) - Duration::minutes(minutes as i64);
-            (at > after && at <= until).then(|| Reminder {
-                key: format!("{}:{}", i.id, i.date),
-                id: i.id,
-                title: i.title,
-                start: i.start,
-                date: i.date,
-                at,
-            })
-        })
-        .collect();
+            if at > after && at <= until {
+                // the first reminder keeps the old key (already sent ones stay sent)
+                let key = if Some(minutes) == i.remind {
+                    format!("{}:{}", i.id, i.date)
+                } else {
+                    format!("{}:{}:{}", i.id, i.date, minutes)
+                };
+                out.push(Reminder {
+                    key,
+                    id: i.id,
+                    title: i.title.clone(),
+                    start: i.start,
+                    date: i.date,
+                    at,
+                });
+            }
+        }
+    }
     out.sort_by_key(|r| r.at);
     out
 }
@@ -516,5 +565,32 @@ mod tests {
         let r = reminders_between(&[ev], &[], at(9, 0), at(11, 0));
         assert_eq!(r[0].at, at(10, 0));
         assert!(r[0].key.ends_with("2026-11-27"));
+    }
+
+    #[test]
+    fn several_reminders() {
+        let now = chrono::Utc::now();
+        let day = d(2026, 11, 26);
+        let at = |h, m| day.and_hms_opt(h, m, 0).unwrap();
+        let mut ev = Event::new("Zahnarzt", day, now);
+        ev.start = NaiveTime::from_hms_opt(14, 0, 0);
+        (ev.remind, ev.remind_more) = split_reminds(&[15, 60, 15]);
+        assert_eq!((ev.remind, ev.remind_more.clone()), (Some(60), vec![15]));
+        let r = reminders_between(&[ev], &[], at(0, 0), at(23, 59));
+        let times: Vec<_> = r.iter().map(|r| r.at).collect();
+        assert_eq!(times, vec![at(13, 0), at(13, 45)]);
+        assert!(r[0].key.ends_with("2026-11-26"));
+        assert!(r[1].key.ends_with(":15"));
+        assert_eq!(split_reminds(&[]), (None, vec![]));
+    }
+
+    #[test]
+    fn remind_labels() {
+        assert_eq!(remind_label(0), "Zum Zeitpunkt");
+        assert_eq!(remind_label(10), "10 Min. vorher");
+        assert_eq!(remind_label(90), "1 Std. 30 Min. vorher");
+        assert_eq!(remind_label(120), "2 Std. vorher");
+        assert_eq!(remind_label(1440), "1 Tag vorher");
+        assert_eq!(remind_label(2880), "2 Tage vorher");
     }
 }

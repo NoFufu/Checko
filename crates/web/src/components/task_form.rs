@@ -5,6 +5,7 @@ use crate::ui::{priority_class, priority_name};
 use leptos::{html, prelude::*};
 
 use super::icon::{Glyph, Icon};
+use super::remind_picker::RemindPicker;
 use super::repeat_picker::RepeatPicker;
 use crate::store::{NewTask, Store};
 use crate::time::{due_label, today};
@@ -52,7 +53,7 @@ pub fn TaskForm(
     let time = RwSignal::new(String::new());
     let repeat = RwSignal::new(None::<Recurrence>);
     let kind = RwSignal::new(None::<bool>);
-    let remind = RwSignal::new(String::new());
+    let remind = RwSignal::new(Vec::<u32>::new());
     // A day picked in the calendar (double-click) pre-fills the date.
     if full {
         Effect::new(move |_| {
@@ -92,6 +93,7 @@ pub fn TaskForm(
             return;
         }
         let p = parsed.get_untracked();
+        let (first_remind, more_reminds) = checko_core::split_reminds(&remind.get_untracked());
         store.add(NewTask {
             title: p.title,
             priority: p
@@ -115,9 +117,10 @@ pub fn TaskForm(
                     r
                 }),
             appointment: kind.get_untracked(),
-            remind: super::task_detail::remind_from(&remind.get_untracked()),
+            remind: first_remind,
+            remind_more: more_reminds,
         });
-        remind.set(String::new());
+        remind.set(Vec::new());
         title.set(String::new());
         time.set(String::new());
         repeat.set(None);
@@ -239,12 +242,10 @@ pub fn TaskForm(
                             </span>
                             <RepeatPicker value=repeat on_change=Callback::new(move |r| repeat.set(r)) />
                         </div>
-                        <label class="add-field">
+                        <div class="add-field">
                             <span>"Erinnerung"</span>
-                            <select bind:value=remind on:change=move |_| crate::notify::ensure_permission()>
-                                {super::task_detail::REMIND_OPTIONS.iter().map(|(v, l)| view! { <option value=*v>{*l}</option> }).collect_view()}
-                            </select>
-                        </label>
+                            <RemindPicker value=remind on_change=Callback::new(move |v| remind.set(v)) />
+                        </div>
                         <div class="add-field">
                             <span>"Dringlichkeit"</span>
                             <div class="urgency-dots" role="radiogroup" aria-label="Dringlichkeit">

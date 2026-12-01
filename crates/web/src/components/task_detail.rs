@@ -3,8 +3,10 @@ use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use leptos::{ev, prelude::*};
 
 use super::icon::{Glyph, Icon};
+use super::remind_picker::RemindPicker;
 use super::repeat_picker::RepeatPicker;
 use super::task_item::CategoryChip;
+use super::ui::alert_dialog::AlertDialog;
 use crate::store::Store;
 use crate::time::{due_label, long_date, today};
 use crate::ui::{priority_class, priority_name};
@@ -34,46 +36,6 @@ pub fn repeat_from(v: &str) -> Option<Recurrence> {
         "m" => Some(Recurrence::every(Freq::Monthly)),
         "y" => Some(Recurrence::every(Freq::Yearly)),
         _ => None,
-    }
-}
-
-/// Reminder choices ("" = none), shared by tasks, events and the add dialog.
-pub const REMIND_OPTIONS: [(&str, &str); 7] = [
-    ("", "Keine"),
-    ("0", "Zum Zeitpunkt"),
-    ("5", "5 Min. vorher"),
-    ("15", "15 Min. vorher"),
-    ("30", "30 Min. vorher"),
-    ("60", "1 Std. vorher"),
-    ("1440", "1 Tag vorher"),
-];
-
-pub fn remind_from(v: &str) -> Option<u32> {
-    v.parse().ok()
-}
-
-pub fn remind_value(r: Option<u32>) -> String {
-    r.map(|m| m.to_string()).unwrap_or_default()
-}
-
-/// Select for the reminder; asks for notification permission on first use.
-#[component]
-pub fn RemindSelect(value: Option<u32>, on_change: Callback<Option<u32>>) -> impl IntoView {
-    view! {
-        <select
-            class="detail-select"
-            aria-label="Erinnerung"
-            prop:value=remind_value(value)
-            on:change=move |e| {
-                let r = remind_from(&event_target_value(&e));
-                if r.is_some() {
-                    crate::notify::ensure_permission();
-                }
-                on_change.run(r);
-            }
-        >
-            {REMIND_OPTIONS.iter().map(|(v, l)| view! { <option value=*v>{*l}</option> }).collect_view()}
-        </select>
     }
 }
 
@@ -113,6 +75,7 @@ pub fn TaskDetail() -> impl IntoView {
 
 #[component]
 fn DetailBody(task: Task) -> impl IntoView {
+    let confirm_delete = RwSignal::new(false);
     let store = Store::get();
     let id = task.meta.id;
     let done = task.status == TaskStatus::Done;
@@ -305,19 +268,19 @@ fn DetailBody(task: Task) -> impl IntoView {
                     }
                 }
             </div>
-            <label class="detail-row">
+            <div class="detail-row detail-row-wrap">
                 <span class="detail-label">"Erinnerung"</span>
-                <RemindSelect
-                    value=task.remind
-                    on_change=Callback::new(move |r| store.edit(id, |t| {
-                        t.remind = r;
-                        if r.is_some() && t.due.is_none() {
+                <RemindPicker
+                    value=checko_core::all_reminds(task.remind, &task.remind_more)
+                    on_change=Callback::new(move |list: Vec<u32>| store.edit(id, |t| {
+                        (t.remind, t.remind_more) = checko_core::split_reminds(&list);
+                        if t.remind.is_some() && t.due.is_none() {
                             t.due = Some(today);
                         }
                         t.meta.updated_at = crate::time::now();
                     }))
                 />
-            </label>
+            </div>
             <div class="detail-row detail-row-wrap">
                 <span class="detail-label">"Kategorie"</span>
                 <div class="cat-editor">
@@ -417,10 +380,17 @@ fn DetailBody(task: Task) -> impl IntoView {
                 <Icon glyph=Glyph::Sun size=14 />
                 {move || if store.tasks.with(|ts| ts.iter().any(|t| t.meta.id == id && t.in_my_day(crate::time::today()))) { "Aus Mein Tag entfernen" } else { "Zu Mein Tag" }}
             </button>
-            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| { store.trash(id); store.detail.set(None); }>
+            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| confirm_delete.set(true)>
                 <Icon glyph=Glyph::Trash size=14 />
                 "Löschen"
             </button>
+            <AlertDialog
+                open=confirm_delete
+                title="Aufgabe löschen?"
+                description="Sie landet im Papierkorb. Dort kannst du sie wiederherstellen."
+                confirm_label="In den Papierkorb"
+                on_confirm=Callback::new(move |_| { store.trash(id); store.detail.set(None); })
+            />
         </div>
     }
 }
@@ -456,6 +426,7 @@ pub fn EventDetail() -> impl IntoView {
 
 #[component]
 fn EventBody(event: checko_core::Event) -> impl IntoView {
+    let confirm_delete = RwSignal::new(false);
     let store = Store::get();
     let id = event.meta.id;
     let today = today();
@@ -528,10 +499,13 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
                     }
                 }
             </div>
-            <label class="detail-row">
+            <div class="detail-row detail-row-wrap">
                 <span class="detail-label">"Erinnerung"</span>
-                <RemindSelect value=event.remind on_change=Callback::new(move |r| store.edit_event(id, |ev| ev.remind = r)) />
-            </label>
+                <RemindPicker
+                    value=checko_core::all_reminds(event.remind, &event.remind_more)
+                    on_change=Callback::new(move |list: Vec<u32>| store.edit_event(id, |ev| (ev.remind, ev.remind_more) = checko_core::split_reminds(&list)))
+                />
+            </div>
             <label class="detail-row">
                 <span class="detail-label">"Kategorie"</span>
                 <select class="detail-select" prop:value=category
@@ -557,10 +531,17 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
             <span class="text-sm text-muted">
                 {if event.recurrence.is_some() { "Wiederholt sich – Änderungen gelten für alle Termine." } else { "Termin" }}
             </span>
-            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| { store.delete_event(id); store.event_detail.set(None); }>
+            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| confirm_delete.set(true)>
                 <Icon glyph=Glyph::Trash size=14 />
                 "Löschen"
             </button>
+            <AlertDialog
+                open=confirm_delete
+                title="Termin löschen?"
+                description="Du kannst das direkt danach noch rückgängig machen."
+                confirm_label="Termin löschen"
+                on_confirm=Callback::new(move |_| { store.delete_event(id); store.event_detail.set(None); })
+            />
         </div>
     }
 }

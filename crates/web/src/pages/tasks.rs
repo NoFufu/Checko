@@ -5,6 +5,7 @@ use checko_core::{
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
+use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
     area_filter::AreaFilter,
     icon::{Glyph, Icon},
@@ -80,6 +81,7 @@ pub fn TasksPage() -> impl IntoView {
                 .collect::<Vec<_>>()
         })
     };
+    let confirm_empty = RwSignal::new(false);
     let trash_count = move || store.tasks.with(|t| trashed_tasks(t).len());
 
     let list = move || {
@@ -183,21 +185,17 @@ pub fn TasksPage() -> impl IntoView {
                     <AreaFilter area=area />
                 </Show>
                 <Show when=move || { view_tab.get() == View::Trash && trash_count() > 0 }>
-                    <button
-                        type="button"
-                        class="btn btn-outline"
-                        on:click=move |_| {
-                            let ok = web_sys::window()
-                                .and_then(|w| w.confirm_with_message("Papierkorb endgültig leeren?").ok())
-                                .unwrap_or(false);
-                            if ok {
-                                store.empty_trash();
-                            }
-                        }
-                    >
+                    <button type="button" class="btn btn-outline" on:click=move |_| confirm_empty.set(true)>
                         <Icon glyph=Glyph::Trash size=16 />
                         "Papierkorb leeren"
                     </button>
+                    <AlertDialog
+                        open=confirm_empty
+                        title="Papierkorb leeren?"
+                        description="Alles darin wird endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+                        confirm_label="Endgültig leeren"
+                        on_confirm=Callback::new(move |_| store.empty_trash())
+                    />
                 </Show>
             </div>
 

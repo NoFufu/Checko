@@ -19,9 +19,9 @@ pub mod tasks;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
 pub use calendar::{
+    all_reminds, items_between, month_grid, remind_label, reminders_between, shift_month,
+    split_reminds, CalendarItem, Event, Freq, ItemKind, Recurrence, Reminder, ALL_DAY_REMINDER,
     WEEKDAY_SHORT,
-    items_between, month_grid, reminders_between, shift_month, CalendarItem, Event, Freq, ItemKind,
-    Recurrence, Reminder, ALL_DAY_REMINDER,
 };
 pub use categories::*;
 pub use gamification::{level_for_xp, xp_for_task, LevelProgress};

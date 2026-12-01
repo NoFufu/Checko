@@ -13,7 +13,8 @@ use checko_core::reminders_between;
 use chrono::{NaiveDate, NaiveDateTime};
 use gloo_net::http::Request;
 use leptos::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
@@ -160,6 +161,7 @@ pub async fn try_show(title: &str, body: &str, tag: &str) -> Result<&'static str
     opts.set_body(body);
     opts.set_tag(tag);
     opts.set_icon(&crate::asset("brand/icon-192.png"));
+    add_actions(&opts);
     if let Some(reg) = registration().await {
         if let Ok(p) = reg.show_notification_with_options(title, &opts) {
             return match within(p, 5000).await {
@@ -173,6 +175,19 @@ pub async fn try_show(title: &str, body: &str, tag: &str) -> Result<&'static str
         .map_err(|_| "Der Browser hat die Benachrichtigung abgelehnt.".to_string())
 }
 
+/// Buttons "Erledigt" / "10 Min. später" on the system notification (the service
+/// worker passes the click on to the app, see `sw.js`).
+fn add_actions(opts: &NotificationOptions) {
+    let actions = js_sys::Array::new();
+    for (action, title) in [("done", "Erledigt"), ("later", "10 Min. später")] {
+        let a = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&a, &"action".into(), &action.into());
+        let _ = js_sys::Reflect::set(&a, &"title".into(), &title.into());
+        actions.push(&a);
+    }
+    let _ = js_sys::Reflect::set(opts, &"actions".into(), &actions);
+}
+
 pub fn body_for(date: NaiveDate, start: Option<chrono::NaiveTime>) -> String {
     let mut s = due_label(date, crate::time::today());
     if let Some(t) = start {
@@ -181,8 +196,187 @@ pub fn body_for(date: NaiveDate, start: Option<chrono::NaiveTime>) -> String {
     s
 }
 
+/// A reminder that fired and is waiting for an answer (shown as a card in the app).
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct DueReminder {
+    /// `<id>:<date>[:<minutes>]`, also the notification tag.
+    pub key: String,
+    pub title: String,
+    pub date: NaiveDate,
+    pub start: Option<chrono::NaiveTime>,
+}
+
+impl DueReminder {
+    pub fn id(&self) -> Option<Uuid> {
+        self.key.get(..36)?.parse().ok()
+    }
+
+    pub fn body(&self) -> String {
+        body_for(self.date, self.start)
+    }
+}
+
+const SNOOZE_KEY: &str = "checko.snoozed.v1";
+
+fn snoozed() -> Vec<(DueReminder, NaiveDateTime)> {
+    storage()
+        .and_then(|s| s.get_item(SNOOZE_KEY).ok().flatten())
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default()
+}
+
+fn save_snoozed(list: &[(DueReminder, NaiveDateTime)]) {
+    if let (Some(s), Ok(v)) = (storage(), serde_json::to_string(list)) {
+        let _ = s.set_item(SNOOZE_KEY, &v);
+    }
+}
+
+/// Show the reminder card and the system notification.
+fn announce(store: Store, r: DueReminder) {
+    store.due_reminders.update(|v| {
+        if !v.iter().any(|x| x.key == r.key) {
+            v.push(r.clone());
+        }
+    });
+    let body = r.body();
+    leptos::task::spawn_local(async move { show(&r.title, &body, &r.key).await });
+}
+
+/// Look up a reminder by its key (card list first, then the stored task / event).
+fn find_reminder(store: Store, key: &str) -> Option<DueReminder> {
+    if let Some(r) = store
+        .due_reminders
+        .with_untracked(|v| v.iter().find(|r| r.key == key).cloned())
+    {
+        return Some(r);
+    }
+    let id: Uuid = key.get(..36)?.parse().ok()?;
+    let date: NaiveDate = key.get(37..47)?.parse().ok()?;
+    let task = store.tasks.with_untracked(|ts| {
+        ts.iter()
+            .find(|t| t.meta.id == id)
+            .map(|t| (t.title.clone(), t.due_time))
+    });
+    let (title, start) = task.or_else(|| {
+        store.events.with_untracked(|es| {
+            es.iter()
+                .find(|e| e.meta.id == id)
+                .map(|e| (e.title.clone(), e.start))
+        })
+    })?;
+    Some(DueReminder {
+        key: key.to_string(),
+        title,
+        date,
+        start,
+    })
+}
+
+/// Close the card for a reminder.
+pub fn dismiss(store: Store, key: &str) {
+    store.due_reminders.update(|v| v.retain(|r| r.key != key));
+}
+
+/// "Erledigt": finish the task (events are just closed).
+pub fn mark_done(store: Store, key: &str) {
+    if let Some(id) = find_reminder(store, key).and_then(|r| r.id()) {
+        let open = store.tasks.with_untracked(|ts| {
+            ts.iter().any(|t| {
+                t.meta.id == id && !t.is_deleted() && t.status != checko_core::TaskStatus::Done
+            })
+        });
+        if open {
+            store.complete(id);
+        }
+    }
+    dismiss(store, key);
+}
+
+/// "Später": the reminder shows again after `minutes` (while Checko is open).
+pub fn snooze(store: Store, key: &str, minutes: i64) {
+    snooze_until(store, key, local_now() + chrono::Duration::minutes(minutes));
+}
+
+/// "Morgen früh": next day 9:00.
+pub fn snooze_tomorrow(store: Store, key: &str) {
+    let next = (local_now().date() + chrono::Duration::days(1)).and_hms_opt(9, 0, 0);
+    if let Some(at) = next {
+        snooze_until(store, key, at);
+    }
+}
+
+fn snooze_until(store: Store, key: &str, until: NaiveDateTime) {
+    if let Some(r) = find_reminder(store, key) {
+        let mut list = snoozed();
+        list.retain(|(x, _)| x.key != key);
+        list.push((r, until));
+        save_snoozed(&list);
+    }
+    dismiss(store, key);
+}
+
+/// Answer from a button on the system notification.
+fn handle_action(store: Store, action: &str, key: &str) {
+    match action {
+        "done" => mark_done(store, key),
+        "later" => snooze(store, key, 10),
+        _ => {}
+    }
+}
+
+/// Clicks on notification buttons arrive from the service worker as messages,
+/// or in the address (`?erinnerung=<aktion>~<key>`) when the app was closed.
+fn listen_for_actions(store: Store) {
+    let Some(w) = web_sys::window() else { return };
+    let handler = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::MessageEvent)>::new(
+        move |e: web_sys::MessageEvent| {
+            let d = e.data();
+            if js_sys::Reflect::get(&d, &"type".into())
+                .ok()
+                .and_then(|t| t.as_string())
+                .as_deref()
+                != Some("reminder-action")
+            {
+                return;
+            }
+            let get = |k: &str| {
+                js_sys::Reflect::get(&d, &k.into())
+                    .ok()
+                    .and_then(|v| v.as_string())
+            };
+            if let (Some(a), Some(k)) = (get("action"), get("tag")) {
+                handle_action(store, &a, &k);
+            }
+        },
+    );
+    w.navigator()
+        .service_worker()
+        .set_onmessage(Some(handler.as_ref().unchecked_ref()));
+    handler.forget();
+    if let Ok(search) = w.location().search() {
+        if let Some(v) = search
+            .trim_start_matches('?')
+            .split('&')
+            .find_map(|p| p.strip_prefix("erinnerung="))
+        {
+            let v = v.replace("%7E", "~").replace("%3A", ":");
+            if let Some((a, k)) = v.split_once('~') {
+                handle_action(store, a, k);
+            }
+            if let Ok(h) = w.history() {
+                let _ = h.replace_state_with_url(
+                    &JsValue::NULL,
+                    "",
+                    Some(&format!("{}/", crate::BASE)),
+                );
+            }
+        }
+    }
+}
+
 /// Start the in-app timer (call once at app start).
 pub fn start(store: Store) {
+    listen_for_actions(store);
     // reminders up to 10 minutes late are still shown (app just opened)
     let last = StoredValue::new(local_now() - chrono::Duration::minutes(10));
     let tick = move || {
@@ -199,8 +393,24 @@ pub fn start(store: Store) {
         let done = sent();
         for r in due.into_iter().filter(|r| !done.contains(&r.key)) {
             mark_sent(&r.key);
-            let body = body_for(r.date, r.start);
-            leptos::task::spawn_local(async move { show(&r.title, &body, &r.key).await });
+            announce(
+                store,
+                DueReminder {
+                    key: r.key,
+                    title: r.title,
+                    date: r.date,
+                    start: r.start,
+                },
+            );
+        }
+        // snoozed reminders that are due again
+        let (again, waiting): (Vec<_>, Vec<_>) =
+            snoozed().into_iter().partition(|(_, at)| *at <= now);
+        if !again.is_empty() {
+            save_snoozed(&waiting);
+            for (r, _) in again {
+                announce(store, r);
+            }
         }
     };
     tick();
