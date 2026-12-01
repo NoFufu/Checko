@@ -281,6 +281,10 @@ pub fn Sidebar() -> impl IntoView {
                         </ul>
                     </Show>
                 </div>
+                <a class="build-info" href=format!("https://github.com/NoFufu/Checko/commit/{}", env!("CHECKO_COMMIT")) target="_blank" rel="noopener"
+                    title="Stand dieser Version – vergleiche mit dem letzten Commit auf GitHub">
+                    {format!("Version {} · {}", env!("CHECKO_COMMIT"), env!("CHECKO_BUILD_DATE"))}
+                </a>
             </div>
         </aside>
     }

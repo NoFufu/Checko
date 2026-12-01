@@ -284,7 +284,7 @@ async function main() {
       expect(await page.locator('.task-columns.split .task-col').count() === 2, 'nicht in zwei Bereiche geteilt');
       await page.locator('.segment', { hasText: 'Alle' }).first().click();
       await page.locator('.all-group', { hasText: 'Checkup Bericht' }).locator('.all-head', { hasText: 'Arbeit' }).waitFor();
-      await page.locator('.nav-sub', { hasText: 'Geplant' }).click();
+      await page.locator('.segment', { hasText: 'Geplant' }).first().click();
       await page.locator('.segment.active', { hasText: 'Geplant' }).waitFor();
       await page.locator('.segment', { hasText: 'Offen' }).click();
     });

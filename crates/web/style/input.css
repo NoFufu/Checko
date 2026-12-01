@@ -1540,3 +1540,7 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .cat-menu .pop-panel .cat-style-body { width: 100%; }
 .group-head .tip-text { left: 0; transform: none; }
 .cat-menu .pop-panel { width: 15.5rem; right: -4px; }
+.build-info { margin-top: auto; padding: 0.6rem 0.5rem 0.2rem; font-size: 0.68rem; color: var(--muted); text-decoration: none; text-align: center; }
+.build-info:hover { text-decoration: underline; }
+.sidebar.collapsed .build-info { display: none; }
+@media (max-width: 767px) { .build-info { display: none; } }
