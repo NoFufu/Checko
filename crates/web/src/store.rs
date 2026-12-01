@@ -21,6 +21,9 @@ const PROFILE_KEY: &str = "checko.profile.v1";
 const NOTES_KEY: &str = "checko.notes.v1";
 const SHOPPING_KEY: &str = "checko.shopping.v1";
 const EVENTS_KEY: &str = "checko.events.v1";
+const TECH_KEY: &str = "checko.tech.v1";
+/// Same key the Heute page used before: the chosen Bereich (Privat / Arbeit).
+const SPACE_KEY: &str = "checko.today.space";
 
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -100,6 +103,10 @@ pub struct Store {
     pub notes: RwSignal<Vec<Note>>,
     pub shopping: RwSignal<Vec<ShoppingItem>>,
     pub events: RwSignal<Vec<Event>>,
+    /// Technik-Protokoll entries (Arbeit).
+    pub tech: RwSignal<Vec<checko_core::TechEntry>>,
+    /// Chosen Bereich ("Privat" / "Arbeit"), remembered in this browser.
+    pub space: RwSignal<String>,
     pub toast: RwSignal<Option<Toast>>,
     /// The Strg+K quick-add dialog.
     pub quick_add_open: RwSignal<bool>,
@@ -126,6 +133,8 @@ impl Store {
             notes: RwSignal::new(load(NOTES_KEY)),
             shopping: RwSignal::new(load(SHOPPING_KEY)),
             events: RwSignal::new(load(EVENTS_KEY)),
+            tech: RwSignal::new(load(TECH_KEY)),
+            space: RwSignal::new(load_string(SPACE_KEY).unwrap_or_default()),
             toast: RwSignal::new(None),
             quick_add_open: RwSignal::new(false),
             quick_add_date: RwSignal::new(None),
@@ -140,6 +149,13 @@ impl Store {
         Effect::new(move |_| store.notes.with(|n| save(NOTES_KEY, n)));
         Effect::new(move |_| store.shopping.with(|s| save(SHOPPING_KEY, s)));
         Effect::new(move |_| store.events.with(|e| save(EVENTS_KEY, e)));
+        Effect::new(move |_| store.tech.with(|t| save(TECH_KEY, t)));
+        Effect::new(move |_| {
+            let sp = store.space.get();
+            if !sp.is_empty() {
+                save_string(SPACE_KEY, &sp);
+            }
+        });
         store.watch_progress();
         provide_context(store);
         store
@@ -596,6 +612,49 @@ impl Store {
                 self.set_due(id, Some(day), time);
             }
         }
+    }
+
+    // ---------- Technik-Protokoll ----------
+
+    /// Chosen Bereich; the first one while nothing was chosen.
+    pub fn current_space(&self) -> String {
+        let sp = self.space.get();
+        self.profile.with(|p| {
+            let names = p.space_names();
+            names
+                .iter()
+                .find(|n| n.eq_ignore_ascii_case(&sp))
+                .cloned()
+                .unwrap_or_else(|| names[0].clone())
+        })
+    }
+
+    /// Is the work Bereich chosen? (Only then the Technik-Protokoll is shown.)
+    pub fn in_work(&self) -> bool {
+        let sp = self.current_space();
+        self.profile.with(|p| p.is_work_space(&sp))
+    }
+
+    pub fn add_tech(&self, room: &str, text: &str) -> bool {
+        if room.trim().is_empty() || text.trim().is_empty() {
+            return false;
+        }
+        let e = checko_core::TechEntry::new(room, text, now());
+        self.tech.update(|v| v.push(e));
+        true
+    }
+
+    pub fn remove_tech(&self, id: Uuid) {
+        self.tech.update(|v| {
+            if let Some(e) = v.iter_mut().find(|e| e.meta.id == id) {
+                e.meta.deleted_at = Some(now());
+                e.meta.updated_at = now();
+            }
+        });
+    }
+
+    pub fn set_tech_rooms(&self, text: &str) {
+        self.profile.update(|p| p.set_tech_rooms(text, now()));
     }
 
     // ---------- Notes ----------

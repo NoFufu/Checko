@@ -224,6 +224,12 @@ pub fn Sidebar() -> impl IntoView {
                         });
                         view! { {main} {subs} }
                     }).collect_view()}}
+                    <Show when=move || store.in_work()>
+                        <A href=format!("{BASE}/technik") exact=true attr:class="nav-item" attr:title="Technik">
+                            <Icon glyph=Glyph::Settings size=20 />
+                            <span class="nav-label">"Technik"</span>
+                        </A>
+                    </Show>
                 </nav>
 
                 <div class="sidebar-divider" role="separator"></div>

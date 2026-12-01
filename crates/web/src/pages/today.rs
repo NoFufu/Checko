@@ -12,18 +12,16 @@ use crate::components::{
 use crate::store::Store;
 use crate::time::{greeting, today, today_label};
 
-const SPACE_KEY: &str = "checko.today.space";
 const WEEK: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 #[component]
 pub fn TodayPage() -> impl IntoView {
     let store = Store::get();
     // Wechsel Privat / Arbeit (merkt sich die letzte Wahl)
-    let space = RwSignal::new(
-        crate::store::load_string(SPACE_KEY)
-            .unwrap_or_else(|| store.profile.with_untracked(|p| p.space_names()[0].clone())),
-    );
-    Effect::new(move |_| crate::store::save_string(SPACE_KEY, &space.get()));
+    let space = store.space;
+    if space.get_untracked().is_empty() {
+        space.set(store.current_space());
+    }
     let today_list = move || {
         let sp = space.get();
         store.tasks.with(|t| {
