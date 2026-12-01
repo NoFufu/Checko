@@ -61,19 +61,28 @@ pub fn permission() -> NotificationPermission {
 
 /// Ask once (only from a click) – called when a reminder is switched on.
 pub fn ensure_permission() {
-    if supported() && permission() == NotificationPermission::Default {
-        leptos::task::spawn_local(async {
-            let _ = request_permission().await;
+    if let Some(p) = ask_permission_now() {
+        leptos::task::spawn_local(async move {
+            let _ = wait_permission(Some(p)).await;
         });
     }
 }
 
-pub async fn request_permission() -> NotificationPermission {
-    // already decided: asking again can hang in installed app windows
-    if permission() != NotificationPermission::Default {
-        return permission();
+/// Start the permission prompt. Must be called straight from the click handler:
+/// iPhone and some browsers only show the prompt (and otherwise let it hang)
+/// when it is requested while the tap is still "fresh", not after an `await`.
+pub fn ask_permission_now() -> Option<js_sys::Promise> {
+    if supported() && permission() == NotificationPermission::Default {
+        web_sys::Notification::request_permission().ok()
+    } else {
+        None
     }
-    if let Ok(p) = web_sys::Notification::request_permission() {
+}
+
+/// Wait for a prompt started with `ask_permission_now` (max. 60 s).
+pub async fn wait_permission(pending: Option<js_sys::Promise>) -> NotificationPermission {
+    // already decided: asking again can hang in installed app windows
+    if let Some(p) = pending {
         // a dismissed or quiet prompt can stay open for a long time
         let _ = within(p, 60_000).await;
     }
@@ -426,10 +435,19 @@ struct Subscribe {
 /// Turn on push (server sends reminders while Checko is closed).
 /// Returns a German error text on failure.
 /// Turn on push. `step` shows what is happening right now (for the button).
-pub async fn enable_push(step: impl Fn(&'static str)) -> Result<(), String> {
-    step("Frage nach Erlaubnis …");
-    if request_permission().await != NotificationPermission::Granted {
-        return Err("Benachrichtigungen wurden nicht erlaubt. Du kannst sie in den Browser-/iPhone-Einstellungen freigeben.".into());
+pub async fn enable_push(
+    pending: Option<js_sys::Promise>,
+    step: impl Fn(&'static str),
+) -> Result<(), String> {
+    step("Frage nach Erlaubnis … (Hinweis oben im Browser / auf dem Bildschirm bestätigen)");
+    match wait_permission(pending).await {
+        NotificationPermission::Granted => {}
+        NotificationPermission::Denied => {
+            return Err("Benachrichtigungen sind für Checko blockiert. Bitte in den Browser-/iPhone-Einstellungen für Checko erlauben und noch einmal tippen.".into());
+        }
+        _ => {
+            return Err("Die Erlaubnis-Abfrage wurde nicht beantwortet. Auf dem iPhone muss Checko vom Home-Bildschirm gestartet sein; dann noch einmal tippen und „Erlauben“ wählen.".into());
+        }
     }
     let sync = Sync::get();
     let cfg = sync.config.get_untracked();
@@ -529,12 +547,25 @@ async fn server_test_in(secs: u32) -> Result<String, String> {
     let cfg = Sync::get().config.get_untracked();
     let token = cfg.token.ok_or("Nicht angemeldet")?;
     let server = cfg.server.trim_end_matches('/').to_string();
-    let resp = Request::post(&format!("{server}/api/push/test?in={secs}"))
-        .header("Authorization", &format!("Bearer {token}"))
-        .abort_signal(deadline(70_000).as_ref())
+    // first: is the server reachable at all (and awake)? Says clearly where it hangs.
+    Request::get(&format!("{server}/health"))
+        .abort_signal(deadline(60_000).as_ref())
         .send()
         .await
-        .map_err(|_| SLOW_SERVER.to_string())?;
+        .map_err(|_| {
+            "Der Server ist nicht erreichbar (nach 60 s keine Antwort). Entweder schläft der Gratis-Server noch – \
+             in einer Minute noch einmal – oder das Netz blockiert ihn."
+                .to_string()
+        })?;
+    let resp = Request::post(&format!("{server}/api/push/test?in={secs}"))
+        .header("Authorization", &format!("Bearer {token}"))
+        .abort_signal(deadline(40_000).as_ref())
+        .send()
+        .await
+        .map_err(|_| {
+            "Der Server ist erreichbar, aber der Test kam nach 40 s nicht zurück. Wahrscheinlich antwortet der Push-Dienst des Browsers nicht (Firmennetz?)."
+                .to_string()
+        })?;
     if !resp.ok() {
         return Err(format!(
             "Server-Fehler {} – ist der Server schon auf dem neuesten Stand?",

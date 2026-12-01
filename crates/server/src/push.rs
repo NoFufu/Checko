@@ -142,7 +142,7 @@ fn when(date: NaiveDate, today: NaiveDate, start: Option<chrono::NaiveTime>) -> 
 fn push_client() -> reqwest::Client {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(12))
+        .timeout(Duration::from_secs(8))
         .build()
         .unwrap_or_default()
 }
@@ -226,19 +226,26 @@ async fn send_test(s: &Shared, user: Uuid) -> Result<String, ApiError> {
         "tag": "checko-server-test",
     })
     .to_string();
-    let mut lines = Vec::new();
+    // all devices at the same time: old, dead subscriptions must not add up
+    // (several waits of 8 s would make the test button seem stuck)
+    let mut set = tokio::task::JoinSet::new();
     for sub in &subs {
         let endpoint: String = sub.get("endpoint");
-        let host = endpoint.split('/').nth(2).unwrap_or("?").to_string();
-        let r = send_one(
-            s,
-            &http,
-            &endpoint,
-            sub.get("p256dh"),
-            sub.get("auth"),
-            &payload,
-        )
-        .await;
+        let (p256dh, auth): (String, String) = (sub.get("p256dh"), sub.get("auth"));
+        let (state, http, payload) = (s.clone(), http.clone(), payload.clone());
+        set.spawn(async move {
+            let host = endpoint.split('/').nth(2).unwrap_or("?").to_string();
+            let r = send_one(&state, &http, &endpoint, p256dh, auth, &payload)
+                .await
+                .map_err(|e| e.to_string());
+            (endpoint, host, r)
+        });
+    }
+    let mut lines = Vec::new();
+    while let Some(done) = set.join_next().await {
+        let Ok((endpoint, host, r)) = done else {
+            continue;
+        };
         lines.push(match r {
             Ok(201) | Ok(200) | Ok(202) => format!("✓ {host}: gesendet"),
             Ok(404) | Ok(410) => {

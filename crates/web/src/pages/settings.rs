@@ -300,8 +300,10 @@ fn NotifySetup() -> impl IntoView {
     let enable = move |_| {
         busy.set(true);
         msg.set(None);
+        // the prompt must start right here, inside the tap
+        let pending = crate::notify::ask_permission_now();
         leptos::task::spawn_local(async move {
-            match crate::notify::enable_push(move |t| step.set(Some(t))).await {
+            match crate::notify::enable_push(pending, move |t| step.set(Some(t))).await {
                 Ok(()) => {
                     push.set(crate::notify::push_active().await);
                     msg.set(Some("Fertig! Erinnerungen sind an.".into()));
