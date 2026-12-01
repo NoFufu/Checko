@@ -273,20 +273,23 @@ async function main() {
       expect(afterReload.join() === afterKey.join(), `Neuladen: ${afterReload.join(', ')}`);
     });
 
-    await flow('Aufgaben: Privat | Arbeit, Alle und Überkategorie-Filter', async () => {
+    await flow('Aufgaben: globaler Schalter Privat | Arbeit, eine Liste', async () => {
       await nav(page, 'Aufgaben');
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
       const input = page.locator('.task-form input').first();
       await input.fill('Checkup Bericht #arbeit');
       await input.press('Enter');
       await page.waitForTimeout(300);
-      const work = page.locator('.task-columns.split .task-col', { has: page.locator('.list-heading', { hasText: 'Arbeit' }) });
-      await work.locator('.task-row', { hasText: 'Checkup Bericht' }).waitFor();
-      expect(await page.locator('.task-columns.split .task-col').count() === 2, 'nicht in zwei Bereiche geteilt');
-      await page.locator('.segment', { hasText: 'Alle' }).first().click();
-      await page.locator('.all-group', { hasText: 'Checkup Bericht' }).locator('.all-head', { hasText: 'Arbeit' }).waitFor();
+      await page.locator('.task-row', { hasText: 'Checkup Bericht' }).first().waitFor();
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
+      await page.waitForTimeout(200);
+      expect(await page.locator('.task-row', { hasText: 'Checkup Bericht' }).count() === 0, 'Arbeit-Aufgabe in Privat sichtbar');
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
+      await page.locator('.task-row', { hasText: 'Checkup Bericht' }).first().waitFor();
       await page.locator('.segment', { hasText: 'Geplant' }).first().click();
       await page.locator('.segment.active', { hasText: 'Geplant' }).waitFor();
       await page.locator('.segment', { hasText: 'Offen' }).click();
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
     });
 
     await flow('Fortschritt: Ring zeigt heute erledigt / Tagesziel', async () => {
@@ -410,16 +413,16 @@ async function main() {
 
     await flow('Technik-Protokoll nur im Bereich Arbeit', async () => {
       await nav(page, 'Heute');
-      await page.locator('.hero-space button', { hasText: 'Privat' }).click();
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
       expect((await page.locator('.nav-item:has-text("Technik")').count()) === 0, 'Technik in Privat sichtbar');
-      await page.locator('.hero-space button', { hasText: 'Arbeit' }).click();
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
       await nav(page, 'Technik');
       await page.selectOption('#tech-room', { label: '134 [37]' });
       await page.locator('#tech-text').fill('Beamer und 2 Mikrofone');
       await page.locator('button', { hasText: 'Speichern' }).first().click();
       await page.locator('.tech-item', { hasText: 'Beamer und 2 Mikrofone' }).waitFor();
       await nav(page, 'Heute');
-      await page.locator('.hero-space button', { hasText: 'Privat' }).click();
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
       expect((await page.locator('.nav-item:has-text("Technik")').count()) === 0, 'Technik nach Wechsel zu Privat sichtbar');
     });
 

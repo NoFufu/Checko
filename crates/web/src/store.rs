@@ -290,6 +290,13 @@ impl Store {
             }
             self.notify(format!("Eingetragen für {when}"), None);
         }
+        // A brand-new category belongs to the Bereich you are in.
+        if let Some(c) = t.categories().first().map(|c| c.to_string()) {
+            if !self.areas().iter().any(|a| a.eq_ignore_ascii_case(&c)) {
+                let sp = self.space.get_untracked();
+                self.set_space_for_top(&c, &sp);
+            }
+        }
         self.tasks.update(|ts| ts.push(t));
     }
 
