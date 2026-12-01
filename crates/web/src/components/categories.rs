@@ -253,12 +253,42 @@ pub fn NavManager() -> impl IntoView {
     let store = Store::get();
     view! {
         <div class="nav-manage">
-            {crate::components::sidebar::optional_links().into_iter().map(|l| view! {
-                <label class="nav-check">
-                    <input type="checkbox" prop:checked=move || store.nav_shown(l) on:change=move |_| store.toggle_nav(l) />
-                    {l}
-                </label>
-            }).collect_view()}
+            {move || {
+                let main = crate::components::sidebar::main_labels();
+                let order = store.profile.with(|p| p.sorted_nav(&main));
+                let n = order.len();
+                // main links in own order, then the sub links
+                let subs: Vec<&'static str> = crate::components::sidebar::optional_links()
+                    .into_iter()
+                    .filter(|l| !main.contains(l))
+                    .collect();
+                let rows = order.into_iter().enumerate().map(|(i, l)| {
+                    let label = main.iter().find(|m| **m == l).copied().unwrap_or("");
+                    view! {
+                        <div class="nav-check nav-row">
+                            <label>
+                                <input type="checkbox" prop:checked=move || label == "Aufgaben" || store.nav_shown(label)
+                                    disabled=label == "Aufgaben"
+                                    on:change=move |_| store.toggle_nav(label) />
+                                {label}
+                            </label>
+                            <button type="button" class="btn-icon" disabled=i == 0
+                                aria-label=format!("{label} nach oben") title="Nach oben"
+                                on:click=move |_| store.move_nav(label, -1)>"↑"</button>
+                            <button type="button" class="btn-icon" disabled=i + 1 == n
+                                aria-label=format!("{label} nach unten") title="Nach unten"
+                                on:click=move |_| store.move_nav(label, 1)>"↓"</button>
+                        </div>
+                    }
+                }).collect_view();
+                let sub_rows = subs.into_iter().map(|l| view! {
+                    <label class="nav-check">
+                        <input type="checkbox" prop:checked=move || store.nav_shown(l) on:change=move |_| store.toggle_nav(l) />
+                        {l}
+                    </label>
+                }).collect_view();
+                view! { {rows} {sub_rows} }
+            }}
         </div>
     }
 }

@@ -1,6 +1,6 @@
 use checko_core::{
-    done_tasks, group_by_top, my_day_suggestions, my_day_tasks, open_appointments, open_tasks,
-    open_todos, planned_groups, trashed_tasks, PlanGroup, Task,
+    done_tasks, group_by_top, open_appointments, open_tasks, open_todos, planned_groups,
+    trashed_tasks, PlanGroup, Task,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
@@ -18,7 +18,6 @@ use crate::store::Store;
 
 #[derive(Clone, Copy, PartialEq)]
 enum View {
-    MyDay,
     All,
     Open,
     Planned,
@@ -37,7 +36,6 @@ pub fn TasksPage() -> impl IntoView {
     Effect::new(move |_| {
         match query.with(|q| q.get("ansicht")).as_deref() {
             Some("geplant") => view_tab.set(View::Planned),
-            Some("meintag") => view_tab.set(View::MyDay),
             Some("alle") => view_tab.set(View::All),
             _ => view_tab.set(View::Open),
         }
@@ -64,23 +62,6 @@ pub fn TasksPage() -> impl IntoView {
         })
     };
     let planned_count = move || planned().iter().map(|(_, v)| v.len()).sum::<usize>();
-    let my_day = move || {
-        store.tasks.with(|ts| {
-            my_day_tasks(ts, crate::time::today())
-                .into_iter()
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-    };
-    let my_day_open = move || my_day().iter().filter(|t| t.is_open()).count();
-    let suggestions = move || {
-        store.tasks.with(|ts| {
-            my_day_suggestions(ts, crate::time::today())
-                .into_iter()
-                .map(|(s, t)| (s, t.clone()))
-                .collect::<Vec<_>>()
-        })
-    };
     let confirm_empty = RwSignal::new(false);
     let trash_count = move || store.tasks.with(|t| trashed_tasks(t).len());
 
@@ -89,7 +70,7 @@ pub fn TasksPage() -> impl IntoView {
         store.tasks.with(|ts| {
             let items: Vec<_> = match view_tab.get() {
                 View::Open => open_todos(ts, None),
-                View::Planned | View::MyDay | View::All => Vec::new(),
+                View::Planned | View::All => Vec::new(),
                 View::Done => done_tasks(ts, None),
                 View::Trash => trashed_tasks(ts),
             }
@@ -174,14 +155,13 @@ pub fn TasksPage() -> impl IntoView {
 
             <div class="toolbar">
                 <div class="segmented" role="tablist" aria-label="Ansicht">
-                    {tab(View::MyDay, "Mein Tag", Box::new(my_day_open))}
                     {tab(View::All, "Alle", Box::new(open_count))}
                     {tab(View::Open, "Offen", Box::new(open_count))}
                     {tab(View::Planned, "Geplant", Box::new(planned_count))}
                     {tab(View::Done, "Erledigt", Box::new(done_count))}
                     {tab(View::Trash, "Papierkorb", Box::new(trash_count))}
                 </div>
-                <Show when=move || !matches!(view_tab.get(), View::Trash | View::MyDay | View::All)>
+                <Show when=move || !matches!(view_tab.get(), View::Trash | View::All)>
                     <AreaFilter area=area />
                 </Show>
                 <Show when=move || { view_tab.get() == View::Trash && trash_count() > 0 }>
@@ -198,77 +178,6 @@ pub fn TasksPage() -> impl IntoView {
                     />
                 </Show>
             </div>
-
-            <Show when=move || view_tab.get() == View::MyDay>
-                <div class="planned my-day">
-                    <section class="plan-group">
-                        <h2 class="list-heading">
-                            <Icon glyph=Glyph::Sun size=16 />
-                            {crate::time::today_label}
-                        </h2>
-                        <section class="panel list-panel">
-                            <Show
-                                when=move || !my_day().is_empty()
-                                fallback=|| view! { <p class="empty-line px-3">"Dein Tag ist noch leer. Nimm unten Vorschläge dazu oder öffne eine Aufgabe und tippe „Zu Mein Tag“."</p> }
-                            >
-                                <ul
-                                    class="task-list"
-                                    data-sortable=""
-                                    on:dragover=sortable::on_dragover
-                                    on:drop=move |e| sortable::on_drop(e, store)
-                                >
-                                    <For
-                                        each=my_day
-                                        key=|t| (t.meta.id, t.meta.updated_at)
-                                        children=move |t| view! { <TaskItem task=t sortable=true /> }
-                                    />
-                                </ul>
-                            </Show>
-                        </section>
-                    </section>
-                    <Show when=move || !suggestions().is_empty()>
-                        <section class="plan-group">
-                            <h2 class="list-heading">
-                                "Vorschläge"
-                                <span class="count">{move || suggestions().len()}</span>
-                            </h2>
-                            <section class="panel list-panel">
-                                <ul class="suggest-list">
-                                    <For
-                                        each=suggestions
-                                        key=|(s, t)| (*s as u8, t.meta.id, t.meta.updated_at)
-                                        children=move |(s, t)| {
-                                            let id = t.meta.id;
-                                            let title = t.title.clone();
-                                            view! {
-                                                <li class="suggest-row">
-                                                    <button
-                                                        type="button"
-                                                        class="suggest-title"
-                                                        on:click=move |_| store.detail.set(Some(id))
-                                                    >
-                                                        <span>{t.title.clone()}</span>
-                                                        <span class="suggest-why" class:overdue=s == checko_core::Suggestion::Overdue>{s.label()}</span>
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        class="btn-icon"
-                                                        aria-label=format!("„{title}“ zu Mein Tag")
-                                                        title="Zu Mein Tag"
-                                                        on:click=move |_| store.toggle_my_day(id)
-                                                    >
-                                                        <Icon glyph=Glyph::Add size=18 />
-                                                    </button>
-                                                </li>
-                                            }
-                                        }
-                                    />
-                                </ul>
-                            </section>
-                        </section>
-                    </Show>
-                </div>
-            </Show>
 
             <Show when=move || view_tab.get() == View::All>
                 <div class="planned all-view">
@@ -410,7 +319,7 @@ pub fn TasksPage() -> impl IntoView {
                             when=move || !list().is_empty()
                             fallback=move || {
                                 let text = match view_tab.get() {
-                                    View::Open | View::Planned | View::MyDay | View::All => "Keine offenen To-dos. Füge oben eins hinzu!",
+                                    View::Open | View::Planned | View::All => "Keine offenen To-dos. Füge oben eins hinzu!",
                                     View::Done => "Noch nichts erledigt. Das erste Häkchen wartet!",
                                     View::Trash => "Der Papierkorb ist leer.",
                                 };

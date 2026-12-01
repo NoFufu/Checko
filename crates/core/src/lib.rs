@@ -10,6 +10,7 @@ pub mod ics_export;
 pub mod imports;
 pub mod model;
 pub mod my_day;
+pub mod nav;
 pub mod notes;
 pub mod parse;
 pub mod planned;

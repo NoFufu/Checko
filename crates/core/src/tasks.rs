@@ -295,11 +295,11 @@ pub fn open_tasks<'a>(tasks: &'a [Task], area: Option<&str>) -> Vec<&'a Task> {
     v
 }
 
-/// What belongs on the "Today" view: in progress, or due today/overdue.
+/// What belongs on the "Today" view: in progress, due today/overdue, or picked for "Mein Tag".
 pub fn today_tasks<'a>(tasks: &'a [Task], area: Option<&str>, today: NaiveDate) -> Vec<&'a Task> {
     open_tasks(tasks, area)
         .into_iter()
-        .filter(|t| t.status == TaskStatus::InProgress || t.is_due_by(today))
+        .filter(|t| t.status == TaskStatus::InProgress || t.is_due_by(today) || t.in_my_day(today))
         .collect()
 }
 

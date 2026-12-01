@@ -45,11 +45,12 @@ const MAIN: [Item; 5] = [
 ];
 
 /// Lists like in Microsoft To Do, shown under "Aufgaben" (desktop only).
-pub const SMART: [(&str, &str, Glyph); 3] = [
-    ("meintag", "Mein Tag", Glyph::Sun),
-    ("alle", "Alle", Glyph::All),
-    ("geplant", "Geplant", Glyph::Calendar),
-];
+pub const SMART: [(&str, &str, Glyph); 1] = [("alle", "Alle", Glyph::All)];
+
+/// Labels of the main links in their default order.
+pub fn main_labels() -> Vec<&'static str> {
+    MAIN.iter().map(|i| i.label).collect()
+}
 
 /// Sidebar links that can be switched off in the settings.
 pub fn optional_links() -> Vec<&'static str> {
@@ -66,20 +67,7 @@ fn smart_link(key: &'static str, label: &'static str, glyph: Glyph, store: Store
         loc.pathname.get().ends_with("/aufgaben")
             && query.with(|q| q.get("ansicht")).as_deref() == Some(key)
     };
-    let count = move || -> usize {
-        let d = today();
-        store.tasks.with(|t| match key {
-            "meintag" => checko_core::my_day_tasks(t, d)
-                .iter()
-                .filter(|t| t.is_open())
-                .count(),
-            "geplant" => open_tasks(t, None)
-                .iter()
-                .filter(|t| t.due.is_some())
-                .count(),
-            _ => open_tasks(t, None).len(),
-        })
-    };
+    let count = move || -> usize { store.tasks.with(|t| open_tasks(t, None).len()) };
     view! {
         <a href=format!("{BASE}/aufgaben?ansicht={key}") class="nav-item nav-sub" title=label
             aria-current=move || active().then_some("page")>
@@ -219,7 +207,9 @@ pub fn Sidebar() -> impl IntoView {
                         <span class="nav-label">"Suchen"</span>
                         <kbd>"Strg K"</kbd>
                     </button>
-                    {MAIN.iter().map(|it| {
+                    {move || {
+                        let order = store.profile.with(|p| p.sorted_nav(&main_labels()));
+                        order.into_iter().filter_map(|l| MAIN.iter().find(|i| i.label == l)).map(|it| {
                         let label = it.label;
                         let main = view! { <Show when=move || label == "Aufgaben" || store.nav_shown(label)>{nav_link(it, store)}</Show> };
                         let subs = (label == "Aufgaben").then(|| {
@@ -229,7 +219,7 @@ pub fn Sidebar() -> impl IntoView {
                                 .collect_view()
                         });
                         view! { {main} {subs} }
-                    }).collect_view()}
+                    }).collect_view()}}
                 </nav>
 
                 <div class="sidebar-divider" role="separator"></div>
