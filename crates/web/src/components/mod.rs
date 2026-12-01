@@ -21,3 +21,4 @@ pub mod task_item;
 pub mod theme;
 pub mod toast;
 pub mod topbar;
+pub mod ui;
