@@ -19,6 +19,7 @@ pub mod tasks;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
 pub use calendar::{
+    WEEKDAY_SHORT,
     items_between, month_grid, reminders_between, shift_month, CalendarItem, Event, Freq, ItemKind,
     Recurrence, Reminder, ALL_DAY_REMINDER,
 };

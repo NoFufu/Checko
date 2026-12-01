@@ -50,6 +50,14 @@ fn rrule(r: &Recurrence) -> String {
     if r.interval > 1 {
         s.push_str(&format!(";INTERVAL={}", r.interval));
     }
+    let days = r.weekday_list();
+    if !days.is_empty() {
+        let names: Vec<&str> = days
+            .iter()
+            .map(|i| ["MO", "TU", "WE", "TH", "FR", "SA", "SU"][*i as usize])
+            .collect();
+        s.push_str(&format!(";BYDAY={}", names.join(",")));
+    }
     if let Some(u) = r.until {
         s.push_str(&format!(";UNTIL={}", u.format("%Y%m%d")));
     }
@@ -232,6 +240,7 @@ mod tests {
         let mut r = Recurrence::every(Freq::Weekly);
         r.interval = 2;
         r.until = Some(d(2027, 3, 1));
+        r.weekdays = 0b001_0101;
         e.recurrence = Some(r);
         let ics = write_ics(std::slice::from_ref(&e), &[], now);
         assert!(ics.lines().all(|l| l.len() <= 75));

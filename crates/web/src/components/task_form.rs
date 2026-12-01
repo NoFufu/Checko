@@ -1,11 +1,11 @@
-use checko_core::{parse_quick_add, Priority, TokenKind};
+use checko_core::{parse_quick_add, Freq, Priority, Recurrence, TokenKind};
 use chrono::NaiveTime;
 
 use crate::ui::{priority_class, priority_name};
 use leptos::{html, prelude::*};
 
 use super::icon::{Glyph, Icon};
-use super::task_detail::repeat_from;
+use super::repeat_picker::RepeatPicker;
 use crate::store::{NewTask, Store};
 use crate::time::{due_label, today};
 
@@ -50,7 +50,7 @@ pub fn TaskForm(
     };
     let due = RwSignal::new(default_due());
     let time = RwSignal::new(String::new());
-    let repeat = RwSignal::new(String::new());
+    let repeat = RwSignal::new(None::<Recurrence>);
     let kind = RwSignal::new(None::<bool>);
     let remind = RwSignal::new(String::new());
     // A day picked in the calendar (double-click) pre-fills the date.
@@ -61,7 +61,7 @@ pub fn TaskForm(
             }
             // several days picked: every day until the last one
             if store.quick_add_until.get().is_some() {
-                repeat.set("d".into());
+                repeat.set(Some(Recurrence::every(Freq::Daily)));
             }
         });
     }
@@ -107,7 +107,7 @@ pub fn TaskForm(
             tags: p.tags,
             recurrence: p
                 .recurrence
-                .or_else(|| repeat_from(&repeat.get_untracked()))
+                .or_else(|| repeat.get_untracked())
                 .map(|mut r| {
                     if full && r.until.is_none() {
                         r.until = store.quick_add_until.get_untracked();
@@ -120,7 +120,7 @@ pub fn TaskForm(
         remind.set(String::new());
         title.set(String::new());
         time.set(String::new());
-        repeat.set(String::new());
+        repeat.set(None);
         kind.set(None);
         priority.set("4".into());
         area_sel.set(area.get_untracked().unwrap_or_default());
@@ -232,20 +232,13 @@ pub fn TaskForm(
                                     .collect_view()}
                             </select>
                         </label>
-                        <label class="add-field">
+                        <div class="add-field">
                             <span>
                                 "Wiederholen"
                                 {move || store.quick_add_until.get().filter(|_| full).map(|u| format!(" · bis {}", u.format("%d.%m.")))}
                             </span>
-                            <select bind:value=repeat>
-                                <option value="">"Nie"</option>
-                                <option value="d">"Jeden Tag"</option>
-                                <option value="w">"Jede Woche"</option>
-                                <option value="2w">"Alle 2 Wochen"</option>
-                                <option value="m">"Jeden Monat"</option>
-                                <option value="y">"Jedes Jahr"</option>
-                            </select>
-                        </label>
+                            <RepeatPicker value=repeat on_change=Callback::new(move |r| repeat.set(r)) />
+                        </div>
                         <label class="add-field">
                             <span>"Erinnerung"</span>
                             <select bind:value=remind on:change=move |_| crate::notify::ensure_permission()>

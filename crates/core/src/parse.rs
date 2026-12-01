@@ -222,6 +222,7 @@ fn repeat_at(
                     freq: f,
                     interval: n.max(1),
                     until: None,
+                    weekdays: 0,
                 },
                 None,
                 3,

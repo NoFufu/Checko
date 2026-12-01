@@ -262,6 +262,7 @@ pub fn parse_recurrence(b: &[u8]) -> Option<Recurrence> {
         freq,
         interval,
         until,
+        weekdays: 0,
     })
 }
 

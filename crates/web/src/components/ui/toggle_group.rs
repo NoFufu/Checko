@@ -46,16 +46,28 @@ pub fn ToggleGroup(
     #[prop(optional)] orientation: ToggleGroupOrientation,
     #[prop(optional, default = 1i32)] spacing: i32,
 ) -> impl IntoView {
-    provide_context(ToggleGroupCtx { variant, orientation, spacing });
+    provide_context(ToggleGroupCtx {
+        variant,
+        orientation,
+        spacing,
+    });
 
     let is_vertical = orientation == ToggleGroupOrientation::Vertical;
 
-    let gap_style = if spacing == 0 { "gap: 0px".to_string() } else { format!("gap: {}rem", spacing as f64 * 0.25) };
+    let gap_style = if spacing == 0 {
+        "gap: 0px".to_string()
+    } else {
+        format!("gap: {}rem", spacing as f64 * 0.25)
+    };
 
     let class = tw_merge!(
         "flex items-center rounded-md group/toggle-group w-fit",
         if is_vertical { "flex-col" } else { "" },
-        if variant == ToggleGroupVariant::Outline { "shadow-xs" } else { "" },
+        if variant == ToggleGroupVariant::Outline {
+            "shadow-xs"
+        } else {
+            ""
+        },
         class
     );
 
@@ -93,7 +105,11 @@ pub fn ToggleGroupItem(
     };
 
     let border = if is_outline && is_grouped {
-        if is_vertical { "border border-t-0 first:border-t" } else { "border border-l-0 first:border-l" }
+        if is_vertical {
+            "border border-t-0 first:border-t"
+        } else {
+            "border border-l-0 first:border-l"
+        }
     } else if is_outline {
         "border"
     } else {
@@ -103,7 +119,7 @@ pub fn ToggleGroupItem(
     let width = if is_vertical { "w-full" } else { "" };
 
     let merged_class = tw_merge!(
-        "inline-flex flex-1 gap-2 justify-center items-center px-2 min-w-0 h-9 text-sm font-medium whitespace-nowrap bg-transparent shadow-none outline-none focus:z-10 focus-visible:z-10 disabled:opacity-50 disabled:pointer-events-none data-[state=on]:bg-[var(--icon-accent)] data-[state=on]:text-white data-[state=on]:border-transparent [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 transition-[color,box-shadow] shrink-0 hover:bg-[var(--panel-soft)] focus-visible:ring-2 focus-visible:ring-[var(--icon-accent)] text-[var(--text)] border-[var(--border)]",
+        "inline-flex flex-1 gap-2 justify-center items-center px-2 min-w-0 h-9 text-sm font-medium whitespace-nowrap bg-transparent shadow-none outline-none focus:z-10 focus-visible:z-10 disabled:opacity-50 disabled:pointer-events-none data-[state=on]:bg-[var(--icon-accent)] data-[state=on]:text-white! data-[state=on]:border-transparent [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 transition-[color,box-shadow] shrink-0 hover:bg-[var(--panel-soft)] focus-visible:ring-2 focus-visible:ring-[var(--icon-accent)] text-[var(--text)] border-[var(--border)]",
         rounded,
         border,
         width,
@@ -115,7 +131,7 @@ pub fn ToggleGroupItem(
             type="button"
             data-name="ToggleGroupItem"
             class=merged_class
-            role="radio"
+            role="checkbox"
                         title=title
             aria-checked=move || pressed.get().to_string()
             data-state=move || if pressed.get() { "on" } else { "off" }

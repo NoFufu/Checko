@@ -289,6 +289,26 @@ async function main() {
       await page.locator('.cal-chip', { hasText: 'Team-Meeting' }).waitFor();
     });
 
+    await flow('Wiederholung: bestimmte Wochentage wählen', async () => {
+      await page.keyboard.press('Control+k');
+      const dlg = page.locator('.dialog');
+      await dlg.locator('input[aria-label="Neue Aufgabe"]').fill('Sport Wochentage');
+      await dlg.locator('.add-options select').filter({ has: page.locator('option[value="days"]') }).selectOption('days');
+      const row = dlg.locator('[aria-label="Wochentage"]');
+      await row.waitFor();
+      await row.locator('button[title="Mittwoch"]').click();
+      await row.locator('button[title="Freitag"]').click();
+      expect(await row.locator('button[aria-checked="true"]').count() === 3, 'Es sollten 3 Wochentage gewählt sein');
+      await page.screenshot({ path: join(OUT, 'wochentage.jpg'), type: 'jpeg', quality: 72 });
+      await dlg.locator('input[aria-label="Neue Aufgabe"]').press('Enter');
+      await page.waitForTimeout(300);
+      const wd = await page.evaluate(() => {
+        const key = Object.keys(localStorage).find((k) => k.startsWith('checko.tasks'));
+        return JSON.parse(localStorage.getItem(key) || '[]').find((t) => t.title === 'Sport Wochentage')?.recurrence?.weekdays;
+      });
+      expect(wd !== undefined && wd > 0 && (wd & 4) && (wd & 16), `Wochentage nicht gespeichert (${wd})`);
+    });
+
     await flow('Kalender: Termin anklicken, bearbeiten und Erinnerung setzen', async () => {
       const form = page.locator('.cal-form input[aria-label="Termin"]');
       await form.fill('Elternabend in der Grundschule am Marktplatz 18:00');

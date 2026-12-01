@@ -21,7 +21,13 @@ pub struct Recurrence {
     pub interval: u32,
     #[serde(default)]
     pub until: Option<NaiveDate>,
+    /// Weekly only: chosen weekdays as bits (Mo = 1, Di = 2, … So = 64).
+    /// 0 = the weekday of the start date.
+    #[serde(default)]
+    pub weekdays: u8,
 }
+
+pub const WEEKDAY_SHORT: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 fn add_months(d: NaiveDate, months: u32) -> NaiveDate {
     let total = d.year() * 12 + d.month0() as i32 + months as i32;
@@ -39,7 +45,36 @@ impl Recurrence {
             freq,
             interval: 1,
             until: None,
+            weekdays: 0,
         }
+    }
+
+    /// Chosen weekdays (Mo = 0 … So = 6) for a weekly rule.
+    pub fn weekday_list(&self) -> Vec<u32> {
+        if self.freq != Freq::Weekly {
+            return Vec::new();
+        }
+        (0..7).filter(|i| self.weekdays & (1 << i) != 0).collect()
+    }
+
+    /// All occurrences from `start` on, in order (endless; callers bound it).
+    fn dates(&self, start: NaiveDate) -> Box<dyn Iterator<Item = NaiveDate> + '_> {
+        let days = self.weekday_list();
+        if days.is_empty() {
+            return Box::new((0..100_000).map(move |n| self.nth(start, n)));
+        }
+        let monday = start - Duration::days(start.weekday().num_days_from_monday() as i64);
+        let step = self.interval.max(1) as i64;
+        Box::new(
+            (0..100_000i64)
+                .flat_map(move |n| {
+                    let week = monday + Duration::weeks(n * step);
+                    days.clone()
+                        .into_iter()
+                        .map(move |d| week + Duration::days(d as i64))
+                })
+                .filter(move |d| *d >= start),
+        )
     }
 
     /// The n-th occurrence after `start` (n = 0 is `start` itself).
@@ -55,16 +90,14 @@ impl Recurrence {
 
     /// First occurrence strictly after `after`.
     pub fn next_after(&self, start: NaiveDate, after: NaiveDate) -> Option<NaiveDate> {
-        (0..100_000)
-            .map(|n| self.nth(start, n))
+        self.dates(start)
             .take_while(|d| self.until.is_none_or(|u| *d <= u))
             .find(|d| *d > after)
     }
 
     /// All occurrences in `from..=to`.
     pub fn occurrences(&self, start: NaiveDate, from: NaiveDate, to: NaiveDate) -> Vec<NaiveDate> {
-        (0..100_000)
-            .map(|n| self.nth(start, n))
+        self.dates(start)
             .take_while(|d| *d <= to && self.until.is_none_or(|u| *d <= u))
             .filter(|d| *d >= from)
             .collect()
@@ -78,10 +111,20 @@ impl Recurrence {
             Freq::Monthly => ("Jeden Monat", "Monate"),
             Freq::Yearly => ("Jedes Jahr", "Jahre"),
         };
-        if self.interval <= 1 {
+        let base = if self.interval <= 1 {
             one.to_string()
         } else {
             format!("Alle {} {many}", self.interval)
+        };
+        let days = self.weekday_list();
+        if days.is_empty() {
+            return base;
+        }
+        let names: Vec<&str> = days.iter().map(|i| WEEKDAY_SHORT[*i as usize]).collect();
+        if self.interval <= 1 {
+            format!("Jede Woche: {}", names.join(", "))
+        } else {
+            format!("{base}: {}", names.join(", "))
         }
     }
 }
@@ -325,6 +368,7 @@ mod tests {
             freq: Freq::Daily,
             interval: 2,
             until: Some(d(2026, 11, 6)),
+            weekdays: 0,
         };
         assert_eq!(
             two_days.occurrences(d(2026, 11, 1), d(2026, 11, 1), d(2026, 11, 30)),
@@ -339,11 +383,55 @@ mod tests {
             Recurrence {
                 freq: Freq::Weekly,
                 interval: 2,
-                until: None
+                until: None,
+                weekdays: 0,
             }
             .label(),
             "Alle 2 Wochen"
         );
+    }
+
+    #[test]
+    fn weekly_with_chosen_weekdays() {
+        // Mo + Mi + Fr, start Montag 2. Nov. 2026
+        let r = Recurrence {
+            weekdays: 0b001_0101,
+            ..Recurrence::every(Freq::Weekly)
+        };
+        assert_eq!(
+            r.occurrences(d(2026, 11, 2), d(2026, 11, 2), d(2026, 11, 9)),
+            [
+                d(2026, 11, 2),
+                d(2026, 11, 4),
+                d(2026, 11, 6),
+                d(2026, 11, 9)
+            ]
+        );
+        assert_eq!(
+            r.next_after(d(2026, 11, 2), d(2026, 11, 6)),
+            Some(d(2026, 11, 9))
+        );
+        assert_eq!(r.label(), "Jede Woche: Mo, Mi, Fr");
+        // alle 2 Wochen Di + Do, Start Mittwoch: der Mittwoch selbst zählt nicht
+        let r2 = Recurrence {
+            interval: 2,
+            weekdays: 0b000_1010,
+            ..Recurrence::every(Freq::Weekly)
+        };
+        assert_eq!(
+            r2.occurrences(d(2026, 11, 4), d(2026, 11, 1), d(2026, 11, 30)),
+            [d(2026, 11, 5), d(2026, 11, 17), d(2026, 11, 19)]
+        );
+        assert_eq!(r2.label(), "Alle 2 Wochen: Di, Do");
+        // until gilt weiter
+        let r3 = Recurrence {
+            until: Some(d(2026, 11, 4)),
+            ..r
+        };
+        assert_eq!(r3.next_after(d(2026, 11, 2), d(2026, 11, 4)), None);
+        // alte Daten ohne `weekdays` bleiben lesbar
+        let old: Recurrence = serde_json::from_str(r#"{"freq":"Weekly","interval":1}"#).unwrap();
+        assert_eq!(old, Recurrence::every(Freq::Weekly));
     }
 
     #[test]

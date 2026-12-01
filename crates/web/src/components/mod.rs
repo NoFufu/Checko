@@ -11,6 +11,7 @@ pub mod logo;
 #[allow(dead_code)]
 pub mod mascot;
 pub mod quick_add;
+pub mod repeat_picker;
 pub mod sidebar;
 pub mod sortable;
 #[allow(dead_code)]

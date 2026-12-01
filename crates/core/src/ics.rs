@@ -94,6 +94,7 @@ fn parse_rrule(value: &str, offset_min: i32) -> Option<Recurrence> {
     let mut freq = None;
     let mut interval = 1u32;
     let mut until = None;
+    let mut weekdays = 0u8;
     for part in value.split(';') {
         let (k, v) = part.split_once('=')?;
         match k.to_ascii_uppercase().as_str() {
@@ -108,13 +109,31 @@ fn parse_rrule(value: &str, offset_min: i32) -> Option<Recurrence> {
             }
             "INTERVAL" => interval = v.parse().unwrap_or(1).max(1),
             "UNTIL" => until = parse_when("", v, offset_min).map(|(d, _)| d),
+            "BYDAY" => {
+                for day in v.split(',') {
+                    let name = day
+                        .trim_start_matches(|c: char| c.is_ascii_digit() || c == '+' || c == '-');
+                    if let Some(i) = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                        .iter()
+                        .position(|n| n.eq_ignore_ascii_case(name))
+                    {
+                        weekdays |= 1 << i;
+                    }
+                }
+            }
             _ => {}
         }
     }
+    let freq = freq?;
+    // A single weekday is the start day itself; only several days need the list.
+    if freq != Freq::Weekly || weekdays.count_ones() < 2 {
+        weekdays = 0;
+    }
     Some(Recurrence {
-        freq: freq?,
+        freq,
         interval,
         until,
+        weekdays,
     })
 }
 
@@ -328,7 +347,8 @@ END:VCALENDAR\r\n";
             Some(Recurrence {
                 freq: Freq::Weekly,
                 interval: 2,
-                until: NaiveDate::from_ymd_opt(2027, 3, 31)
+                until: NaiveDate::from_ymd_opt(2027, 3, 31),
+                weekdays: 0,
             })
         );
     }

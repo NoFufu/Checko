@@ -3,6 +3,7 @@ use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use leptos::{ev, prelude::*};
 
 use super::icon::{Glyph, Icon};
+use super::repeat_picker::RepeatPicker;
 use super::task_item::CategoryChip;
 use crate::store::Store;
 use crate::time::{due_label, long_date, today};
@@ -28,6 +29,7 @@ pub fn repeat_from(v: &str) -> Option<Recurrence> {
             freq: Freq::Weekly,
             interval: 2,
             until: None,
+            weekdays: 0,
         }),
         "m" => Some(Recurrence::every(Freq::Monthly)),
         "y" => Some(Recurrence::every(Freq::Yearly)),
@@ -281,30 +283,28 @@ fn DetailBody(task: Task) -> impl IntoView {
                     <span class="urgency-name">{priority_name(task.priority)}</span>
                 </div>
             </div>
-            <label class="detail-row">
+            <div class="detail-row">
                 <span class="detail-label">"Wiederholen"</span>
-                <select
-                    class="detail-select"
-                    prop:value=repeat_value(task.recurrence)
-                    on:change=move |e| {
-                        let r = repeat_from(&event_target_value(&e));
-                        store.edit(id, |t| {
-                            t.recurrence = r;
-                            if r.is_some() && t.due.is_none() {
-                                t.due = Some(today);
-                            }
-                            t.meta.updated_at = crate::time::now();
-                        });
+                {
+                    let rec = RwSignal::new(task.recurrence);
+                    view! {
+                        <RepeatPicker
+                            class="detail-select"
+                            value=rec
+                            on_change=Callback::new(move |r: Option<Recurrence>| {
+                                rec.set(r);
+                                store.edit(id, |t| {
+                                    t.recurrence = r;
+                                    if r.is_some() && t.due.is_none() {
+                                        t.due = Some(today);
+                                    }
+                                    t.meta.updated_at = crate::time::now();
+                                });
+                            })
+                        />
                     }
-                >
-                    <option value="">"Nie"</option>
-                    <option value="d">"Jeden Tag"</option>
-                    <option value="w">"Jede Woche"</option>
-                    <option value="2w">"Alle 2 Wochen"</option>
-                    <option value="m">"Jeden Monat"</option>
-                    <option value="y">"Jedes Jahr"</option>
-                </select>
-            </label>
+                }
+            </div>
             <label class="detail-row">
                 <span class="detail-label">"Erinnerung"</span>
                 <RemindSelect
@@ -512,18 +512,22 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
         </section>
 
         <div class="detail-list">
-            <label class="detail-row">
+            <div class="detail-row">
                 <span class="detail-label">"Wiederholen"</span>
-                <select class="detail-select" prop:value=repeat_value(event.recurrence)
-                    on:change=move |e| { let r = repeat_from(&event_target_value(&e)); store.edit_event(id, |ev| ev.recurrence = r) }>
-                    <option value="">"Nie"</option>
-                    <option value="d">"Jeden Tag"</option>
-                    <option value="w">"Jede Woche"</option>
-                    <option value="2w">"Alle 2 Wochen"</option>
-                    <option value="m">"Jeden Monat"</option>
-                    <option value="y">"Jedes Jahr"</option>
-                </select>
-            </label>
+                {
+                    let rec = RwSignal::new(event.recurrence);
+                    view! {
+                        <RepeatPicker
+                            class="detail-select"
+                            value=rec
+                            on_change=Callback::new(move |r: Option<Recurrence>| {
+                                rec.set(r);
+                                store.edit_event(id, |ev| ev.recurrence = r);
+                            })
+                        />
+                    }
+                }
+            </div>
             <label class="detail-row">
                 <span class="detail-label">"Erinnerung"</span>
                 <RemindSelect value=event.remind on_change=Callback::new(move |r| store.edit_event(id, |ev| ev.remind = r)) />
