@@ -1544,3 +1544,18 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .build-info:hover { text-decoration: underline; }
 .sidebar.collapsed .build-info { display: none; }
 @media (max-width: 767px) { .build-info { display: none; } }
+
+/* ---------- Technik-Protokoll ---------- */
+.tech-panel { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem; margin-bottom: 1rem; }
+.tech-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.tech-select, .tech-text { width: 100%; font: inherit; color: var(--text); padding: 0.55rem 0.7rem; border-radius: 0.7rem; border: 1px solid var(--border); background: var(--panel); }
+.tech-text { resize: vertical; }
+.tech-select:focus-visible, .tech-text:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.tech-actions, .tech-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.tech-h2 { font-size: 1rem; font-weight: 800; }
+.tech-check { display: inline-flex; gap: 0.4rem; align-items: center; font-size: 0.85rem; }
+.tech-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.tech-item { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: 0.8rem; background: var(--panel-soft); }
+.tech-meta { font-size: 0.8rem; color: var(--muted); }
+.tech-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tech-sum { cursor: pointer; font-weight: 700; }

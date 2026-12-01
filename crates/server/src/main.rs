@@ -37,7 +37,7 @@ use sqlx::{postgres::PgPoolOptions, PgPool, Row};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use uuid::Uuid;
 
-const KINDS: [&str; 5] = ["task", "note", "shopping", "event", "profile"];
+const KINDS: [&str; 6] = ["task", "note", "shopping", "event", "profile", "tech"];
 const MAX_CHANGES: usize = 5000;
 
 #[derive(Clone)]

@@ -19,7 +19,7 @@ use components::{
 };
 use pages::{
     calendar::CalendarPage, notes::NotesPage, settings::SettingsPage, shopping::ShoppingPage,
-    tasks::TasksPage, today::TodayPage,
+    tasks::TasksPage, tech::TechPage, today::TodayPage,
 };
 
 /// URL prefix when hosted in a sub-folder (e.g. GitHub Pages: "/Checko").
@@ -68,6 +68,7 @@ fn App() -> impl IntoView {
                         <Route path=path!("/kalender") view=CalendarPage />
                         <Route path=path!("/notizen") view=NotesPage />
                         <Route path=path!("/einkauf") view=ShoppingPage />
+                        <Route path=path!("/technik") view=TechPage />
                         <Route path=path!("/einstellungen") view=SettingsPage />
                     </Routes>
                 </main>

@@ -190,6 +190,8 @@ pub struct Profile {
     pub category_look: String,
     /// Tasks to finish per day for the progress ring (0 = default 5).
     pub daily_goal: u32,
+    /// Rooms of the Technik-Protokoll (empty = start list).
+    pub tech_rooms: Vec<String>,
 }
 
 impl Profile {
