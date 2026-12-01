@@ -48,9 +48,6 @@ const MAIN: [Item; 5] = [
     },
 ];
 
-/// Lists like in Microsoft To Do, shown under "Aufgaben" (desktop only).
-pub const SMART: [(&str, &str, Glyph); 1] = [("alle", "Alle", Glyph::All)];
-
 /// Labels of the main links in their default order.
 pub fn main_labels() -> Vec<&'static str> {
     MAIN.iter().map(|i| i.label).collect()
@@ -59,29 +56,8 @@ pub fn main_labels() -> Vec<&'static str> {
 /// Sidebar links that can be switched off in the settings.
 pub fn optional_links() -> Vec<&'static str> {
     let mut v = vec!["Heute"];
-    v.extend(SMART.iter().map(|(_, l, _)| *l));
     v.extend(["Kalender", "Notizen", "Einkauf"]);
     v
-}
-
-fn smart_link(key: &'static str, label: &'static str, glyph: Glyph, store: Store) -> impl IntoView {
-    let query = leptos_router::hooks::use_query_map();
-    let loc = leptos_router::hooks::use_location();
-    let active = move || {
-        loc.pathname.get().ends_with("/aufgaben")
-            && query.with(|q| q.get("ansicht")).as_deref() == Some(key)
-    };
-    let count = move || -> usize { store.tasks.with(|t| open_tasks(t, None).len()) };
-    view! {
-        <a href=format!("{BASE}/aufgaben?ansicht={key}") class="nav-item nav-sub" title=label
-            aria-current=move || active().then_some("page")>
-            <Icon glyph=glyph size=18 />
-            <span class="nav-label">{label}</span>
-            <Show when=move || { count() > 0 }>
-                <span class="nav-count">{count}</span>
-            </Show>
-        </a>
-    }
 }
 
 /// MIME type for dragging a category (into/out of an Überkategorie).
@@ -117,8 +93,14 @@ fn nav_link(it: &'static Item, store: Store) -> impl IntoView {
     // Small counters: tasks for today on "Heute", open tasks on "Aufgaben".
     let count = move || -> usize {
         store.tasks.with(|t| match it.href {
-            "/" => today_tasks(t, None, today()).len(),
-            "/aufgaben" => open_tasks(t, None).len(),
+            "/" => today_tasks(t, None, today())
+                .into_iter()
+                .filter(|t| store.in_space(t))
+                .count(),
+            "/aufgaben" => open_tasks(t, None)
+                .into_iter()
+                .filter(|t| store.in_space(t))
+                .count(),
             "/einkauf" => store.shopping.with(|s| checko_core::open_count(s)),
             "/notizen" => store
                 .notes
@@ -215,14 +197,7 @@ pub fn Sidebar() -> impl IntoView {
                         let order = store.profile.with(|p| p.sorted_nav(&main_labels()));
                         order.into_iter().filter_map(|l| MAIN.iter().find(|i| i.label == l)).map(|it| {
                         let label = it.label;
-                        let main = view! { <Show when=move || label == "Aufgaben" || store.nav_shown(label)>{nav_link(it, store)}</Show> };
-                        let subs = (label == "Aufgaben").then(|| {
-                            SMART
-                                .iter()
-                                .map(|&(k, l, g)| view! { <Show when=move || store.nav_shown(l)>{smart_link(k, l, g, store)}</Show> })
-                                .collect_view()
-                        });
-                        view! { {main} {subs} }
+                        view! { <Show when=move || label == "Aufgaben" || store.nav_shown(label)>{nav_link(it, store)}</Show> }
                     }).collect_view()}}
                 </nav>
 
@@ -247,29 +222,43 @@ pub fn Sidebar() -> impl IntoView {
                     >
                         <Tooltip id="tip-cats" text="Kategorien: Klick filtert die Aufgaben. Ziehe eine Aufgabe auf eine Kategorie, um sie einzuordnen."><Icon glyph=Glyph::Pin size=20 /></Tooltip>
                         <span class="nav-label">"Kategorien"</span>
+                        <span class="cat-space-chip">{move || store.space.get()}</span>
                         <span class="group-chevron" class:closed=move || !cats_open.get()><Icon glyph=Glyph::ChevronDown size=16 /></span>
                     </button>
                     <Show when=move || cats_open.get()>
                         <ul class="group-items area-list">
                             {move || {
+                                let sp = store.space.get();
                                 let areas = store.areas();
                                 let (groups, parent_of) = store.profile.with(|p| {
                                     let parents: Vec<Option<String>> = areas.iter().map(|a| p.category_parent(a).map(str::to_string)).collect();
-                                    (p.category_groups.clone(), parents)
+                                    let groups: Vec<String> = p
+                                        .category_groups
+                                        .iter()
+                                        .filter(|g| p.space_for_top(g).eq_ignore_ascii_case(&sp))
+                                        .cloned()
+                                        .collect();
+                                    (groups, parents)
                                 });
-                                let loose = areas
+                                let all_groups = store.profile.with(|p| p.category_groups.clone());
+                                let loose_names: Vec<String> = areas
                                     .iter()
                                     .zip(&parent_of)
-                                    .filter(|(_, p)| p.is_none())
-                                    .map(|(a, _)| view! { <CategoryLink name=a.clone() /> })
-                                    .collect_view();
+                                    .filter(|(a, p)| {
+                                        p.is_none()
+                                            && !all_groups.iter().any(|g| g.eq_ignore_ascii_case(a))
+                                            && store.profile.with(|pr| pr.space_for_top(a).eq_ignore_ascii_case(&sp))
+                                    })
+                                    .map(|(a, _)| a.clone())
+                                    .collect();
+                                let loose = loose_names.into_iter().map(|a| view! { <CategoryLink name=a /> }).collect_view();
                                 let grouped = groups
                                     .into_iter()
                                     .map(|g| {
                                         let inside: Vec<String> = areas
                                             .iter()
                                             .zip(&parent_of)
-                                            .filter(|(_, p)| p.as_deref() == Some(g.as_str()))
+                                            .filter(|(a, p)| p.as_deref() == Some(g.as_str()) && !a.eq_ignore_ascii_case(&g))
                                             .map(|(a, _)| a.clone())
                                             .collect();
                                         view! { <CategoryGroup name=g items=inside /> }
@@ -348,6 +337,7 @@ fn NewCategory() -> impl IntoView {
     let open = RwSignal::new(false);
     let text = RwSignal::new(String::new());
     let emoji = RwSignal::new(String::new());
+    let parent = RwSignal::new(String::new());
     let save = move || {
         let t = text.get_untracked();
         let name = t.trim().trim_start_matches('#').trim().to_string();
@@ -356,6 +346,22 @@ fn NewCategory() -> impl IntoView {
         }
         let existed = store.areas().contains(&name);
         store.new_category(&name);
+        let pa = parent.get_untracked();
+        if !existed {
+            if pa.is_empty() {
+                // no group: the category belongs to the current Bereich
+                let sp = store.space.get_untracked();
+                if store
+                    .profile
+                    .with_untracked(|p| !p.space_for_top(&name).eq_ignore_ascii_case(&sp))
+                {
+                    store.set_space_for_top(&name, &sp);
+                }
+            } else {
+                store.set_category_parent(&name, Some(&pa));
+            }
+        }
+        parent.set(String::new());
         let e: String = emoji.get_untracked().trim().chars().take(4).collect();
         if !existed && !e.is_empty() {
             store.set_category_style(&name, Some(e), None);
@@ -377,6 +383,12 @@ fn NewCategory() -> impl IntoView {
                         <input id="new-cat-name" class="cat-name-input" placeholder="z. B. Garten" bind:value=text />
                         <label class="style-pop-head" for="new-cat-emoji">"Emoji (optional)"</label>
                         <input id="new-cat-emoji" class="cat-name-input" placeholder="🌿" maxlength="8" bind:value=emoji />
+                        <label class="style-pop-head" for="new-cat-parent">"Gehört zu (optional)"</label>
+                        <select id="new-cat-parent" class="cat-parent" prop:value=move || parent.get()
+                            on:change=move |e| parent.set(event_target_value(&e))>
+                            <option value="">{move || format!("Nur {}", store.space.get())}</option>
+                            {move || store.space_tops().into_iter().map(|t| view! { <option value=t.clone()>{t.clone()}</option> }).collect_view()}
+                        </select>
                         <div class="style-pop-foot">
                             <button type="button" class="btn btn-outline btn-sm" on:click=move |_| open.set(false)>"Abbrechen"</button>
                             <button type="submit" class="btn btn-sm btn-primary">"Anlegen"</button>
@@ -393,6 +405,7 @@ enum MenuMode {
     List,
     Rename,
     Style,
+    Move,
 }
 
 /// The "⋯" menu of a category: rename, icon/colour, delete (with confirmation).
@@ -444,6 +457,7 @@ fn CategoryMenu(name: String) -> impl IntoView {
                         MenuMode::List => view! {
                             <ul class="pop-list" role="menu">
                                 <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| mode.set(MenuMode::Rename)>"Umbenennen"</button></li>
+                                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| mode.set(MenuMode::Move)>"Zuordnen zu …"</button></li>
                                 <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| mode.set(MenuMode::Style)>"Symbol und Farbe"</button></li>
                                 <li role="none"><button type="button" role="menuitem" class="pop-item danger" on:click=move |_| { open.set(false); confirm.set(true); }>"Löschen"</button></li>
                             </ul>
@@ -462,6 +476,7 @@ fn CategoryMenu(name: String) -> impl IntoView {
                                 </form>
                             }.into_any()
                         }
+                        MenuMode::Move => view! { <MoveList name=n_rename.clone() open=open /> }.into_any(),
                         MenuMode::Style => view! {
                             <div class="cat-style-body">
                                 <StyleGrid name=n_style.clone() on_done=Callback::new(move |_| open.set(false)) />
@@ -535,5 +550,78 @@ fn CategoryLink(name: String) -> impl IntoView {
             </a>
             <CategoryMenu name=menu_name />
         </li>
+    }
+}
+
+/// "Zuordnen zu …": put a category under an Überkategorie (e.g. IHK under
+/// Arbeit) without copying anything, or make a new Überkategorie on the spot.
+#[component]
+fn MoveList(name: String, open: RwSignal<bool>) -> impl IntoView {
+    let store = Store::get();
+    let new_group = RwSignal::new(String::new());
+    let current = store
+        .profile
+        .with_untracked(|p| p.category_parent(&name).map(str::to_string));
+    let place = {
+        let name = name.clone();
+        move |parent: Option<String>| {
+            let sp = store.space.get_untracked();
+            match parent.as_deref() {
+                Some(g) => store.set_category_parent(&name, Some(g)),
+                None => {
+                    store.set_category_parent(&name, None);
+                    let off = store
+                        .profile
+                        .with_untracked(|p| !p.space_for_top(&name).eq_ignore_ascii_case(&sp));
+                    if off {
+                        store.set_space_for_top(&name, &sp);
+                    }
+                }
+            }
+            open.set(false);
+        }
+    };
+    let options = store
+        .space_tops()
+        .into_iter()
+        .filter(|t| !t.eq_ignore_ascii_case(&name))
+        .map(|t| {
+            let on = current.as_deref() == Some(t.as_str());
+            let place = place.clone();
+            let pick = t.clone();
+            view! {
+                <li role="none">
+                    <button type="button" role="menuitem" class="pop-item" class:on=on on:click=move |_| place(Some(pick.clone()))>
+                        <span class="cat-icon cat-icon-sm" style=format!("--c:{}", area_color(&t))>{crate::ui::category_icon(&t)}</span>
+                        {t.clone()}
+                        {on.then_some(" ✓")}
+                    </button>
+                </li>
+            }
+        })
+        .collect_view();
+    let place_none = place.clone();
+    let place_new = place.clone();
+    view! {
+        <div class="cat-move">
+            <p class="style-pop-head">"Zuordnen zu"</p>
+            <ul class="pop-list" role="menu">
+                {options}
+                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| place_none(None)>"Keine Übergruppe"</button></li>
+            </ul>
+            <form class="cat-pop-form" on:submit=move |e| {
+                e.prevent_default();
+                let g = new_group.get_untracked();
+                let g = g.trim();
+                if g.is_empty() { return; }
+                let sp = store.space.get_untracked();
+                store.add_group(g);
+                store.set_space_for_top(g, &sp);
+                place_new(Some(g.to_string()));
+            }>
+                <input class="cat-name-input" aria-label="Neue Übergruppe" placeholder="Neue Übergruppe …" bind:value=new_group />
+                <button type="submit" class="btn btn-sm btn-primary">"OK"</button>
+            </form>
+        </div>
     }
 }

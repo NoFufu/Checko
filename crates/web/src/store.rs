@@ -93,6 +93,12 @@ pub struct NewTask {
     pub remind_more: Vec<u32>,
 }
 
+fn v_has(list: &[String], name: &str) -> bool {
+    list.iter().any(|g| g.eq_ignore_ascii_case(name))
+}
+
+const SPACE_KEY: &str = "checko.space";
+
 #[derive(Clone, Copy)]
 pub struct Store {
     pub tasks: RwSignal<Vec<Task>>,
@@ -115,6 +121,8 @@ pub struct Store {
     pub celebrations: RwSignal<Vec<Celebration>>,
     /// Reminders that fired and wait for "Erledigt" / "Später".
     pub due_reminders: RwSignal<Vec<crate::notify::DueReminder>>,
+    /// Current Bereich (Privat / Arbeit): filters the whole app.
+    pub space: RwSignal<String>,
 }
 
 impl Store {
@@ -134,7 +142,14 @@ impl Store {
             event_detail: RwSignal::new(None),
             celebrations: RwSignal::new(Vec::new()),
             due_reminders: RwSignal::new(Vec::new()),
+            space: RwSignal::new(String::new()),
         };
+        let first = store.profile.with_untracked(|p| p.space_names());
+        let saved = load_string(SPACE_KEY)
+            .or_else(|| load_string("checko.today.space"))
+            .filter(|s| first.iter().any(|n| n.eq_ignore_ascii_case(s)));
+        store.space.set(saved.unwrap_or_else(|| first[0].clone()));
+        Effect::new(move |_| save_string(SPACE_KEY, &store.space.get()));
         Effect::new(move |_| store.tasks.with(|t| save(TASKS_KEY, t)));
         Effect::new(move |_| store.profile.with(|p| save(PROFILE_KEY, p)));
         Effect::new(move |_| store.notes.with(|n| save(NOTES_KEY, n)));
@@ -283,14 +298,49 @@ impl Store {
         a
     }
 
+    /// Current Bereich (simple query for every page).
+    #[allow(dead_code)] // for the Technik-Raumprotokoll (other thread)
+    pub fn current_space(&self) -> String {
+        self.space.get()
+    }
+
+    /// Does the task belong to the current Bereich? (reactive)
+    pub fn in_space(&self, t: &Task) -> bool {
+        let sp = self.space.get();
+        self.profile
+            .with(|p| p.task_space(t).eq_ignore_ascii_case(&sp))
+    }
+
+    /// Does the category (or "no category") belong to the current Bereich?
+    pub fn category_in_space(&self, category: Option<&str>) -> bool {
+        let sp = self.space.get();
+        self.profile
+            .with(|p| p.category_space(category).eq_ignore_ascii_case(&sp))
+    }
+
     /// Top-level entries of the category filter: Überkategorien, then
     /// categories without one.
     pub fn tops(&self) -> Vec<String> {
         let areas = self.areas();
         self.profile.with(|p| {
             let mut v = p.category_groups.clone();
-            v.extend(areas.into_iter().filter(|a| p.category_parent(a).is_none()));
+            v.extend(
+                areas
+                    .into_iter()
+                    .filter(|a| p.category_parent(a).is_none() && !v_has(&p.category_groups, a)),
+            );
             v
+        })
+    }
+
+    /// Like `tops`, but only those of the current Bereich.
+    pub fn space_tops(&self) -> Vec<String> {
+        let sp = self.space.get();
+        let tops = self.tops();
+        self.profile.with(|p| {
+            tops.into_iter()
+                .filter(|t| p.space_for_top(t).eq_ignore_ascii_case(&sp))
+                .collect()
         })
     }
 

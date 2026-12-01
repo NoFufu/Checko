@@ -106,9 +106,14 @@ pub fn CalendarPage() -> impl IntoView {
     let finish_range = move |_| finish(range);
 
     let items = move |from: NaiveDate, to: NaiveDate| {
-        store
-            .events
-            .with(|e| store.tasks.with(|t| items_between(e, t, from, to)))
+        store.events.with(|e| {
+            store.tasks.with(|t| {
+                items_between(e, t, from, to)
+                    .into_iter()
+                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .collect::<Vec<_>>()
+            })
+        })
     };
     let grid = move || {
         let m = month.get();
@@ -412,9 +417,14 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
 
     let day_items = move || {
         let d = selected.get();
-        store
-            .events
-            .with(|e| store.tasks.with(|t| items_between(e, t, d, d)))
+        store.events.with(|e| {
+            store.tasks.with(|t| {
+                items_between(e, t, d, d)
+                    .into_iter()
+                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .collect::<Vec<_>>()
+            })
+        })
     };
 
     let submit = move |ev: leptos::ev::SubmitEvent| {
@@ -555,9 +565,14 @@ fn Agenda(selected: RwSignal<NaiveDate>) -> impl IntoView {
     let groups = move || {
         let from = selected.get();
         let to = from + Duration::days(30);
-        let all = store
-            .events
-            .with(|e| store.tasks.with(|t| items_between(e, t, from, to)));
+        let all = store.events.with(|e| {
+            store.tasks.with(|t| {
+                items_between(e, t, from, to)
+                    .into_iter()
+                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .collect::<Vec<_>>()
+            })
+        });
         let mut out: Vec<(NaiveDate, Vec<CalendarItem>)> = Vec::new();
         for i in all.into_iter().filter(|i| !i.done) {
             match out.last_mut() {

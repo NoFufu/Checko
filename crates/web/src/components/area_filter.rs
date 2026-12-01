@@ -22,7 +22,7 @@ pub fn AreaFilter(area: RwSignal<Option<String>>) -> impl IntoView {
             </button>
             {move || {
                 store
-                    .tops()
+                    .space_tops()
                     .into_iter()
                     .map(|a| {
                         let is_active = {

@@ -16,6 +16,7 @@ pub mod reminder_cards;
 pub mod repeat_picker;
 pub mod sidebar;
 pub mod sortable;
+pub mod space_switch;
 #[allow(dead_code)]
 pub mod spotlight_card;
 pub mod task_detail;
