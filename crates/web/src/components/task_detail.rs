@@ -380,6 +380,10 @@ fn DetailBody(task: Task) -> impl IntoView {
                 <Icon glyph=Glyph::Sun size=14 />
                 {move || if store.tasks.with(|ts| ts.iter().any(|t| t.meta.id == id && t.in_my_day(crate::time::today()))) { "Aus Heute entfernen" } else { "Zu Heute hinzufügen" }}
             </button>
+            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| store.task_to_event(id)>
+                <Icon glyph=Glyph::Calendar size=14 />
+                "In Termin umwandeln"
+            </button>
             <button type="button" class="btn btn-outline btn-sm" on:click=move |_| confirm_delete.set(true)>
                 <Icon glyph=Glyph::Trash size=14 />
                 "Löschen"
@@ -531,6 +535,10 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
             <span class="text-sm text-muted">
                 {if event.recurrence.is_some() { "Wiederholt sich – Änderungen gelten für alle Termine." } else { "Termin" }}
             </span>
+            <button type="button" class="btn btn-outline btn-sm" on:click=move |_| store.event_to_task(id)>
+                <Icon glyph=Glyph::Tasks size=14 />
+                "In Aufgabe umwandeln"
+            </button>
             <button type="button" class="btn btn-outline btn-sm" on:click=move |_| confirm_delete.set(true)>
                 <Icon glyph=Glyph::Trash size=14 />
                 "Löschen"
