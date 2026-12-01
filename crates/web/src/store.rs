@@ -96,6 +96,10 @@ pub struct NewTask {
     pub remind_more: Vec<u32>,
 }
 
+fn v_has(list: &[String], name: &str) -> bool {
+    list.iter().any(|g| g.eq_ignore_ascii_case(name))
+}
+
 #[derive(Clone, Copy)]
 pub struct Store {
     pub tasks: RwSignal<Vec<Task>>,
@@ -144,6 +148,10 @@ impl Store {
             celebrations: RwSignal::new(Vec::new()),
             due_reminders: RwSignal::new(Vec::new()),
         };
+        let first = store.profile.with_untracked(|p| p.space_names());
+        let saved =
+            load_string(SPACE_KEY).filter(|s| first.iter().any(|n| n.eq_ignore_ascii_case(s)));
+        store.space.set(saved.unwrap_or_else(|| first[0].clone()));
         Effect::new(move |_| store.tasks.with(|t| save(TASKS_KEY, t)));
         Effect::new(move |_| store.profile.with(|p| save(PROFILE_KEY, p)));
         Effect::new(move |_| store.notes.with(|n| save(NOTES_KEY, n)));
@@ -282,6 +290,13 @@ impl Store {
             }
             self.notify(format!("Eingetragen für {when}"), None);
         }
+        // A brand-new category belongs to the Bereich you are in.
+        if let Some(c) = t.categories().first().map(|c| c.to_string()) {
+            if !self.areas().iter().any(|a| a.eq_ignore_ascii_case(&c)) {
+                let sp = self.space.get_untracked();
+                self.set_space_for_top(&c, &sp);
+            }
+        }
         self.tasks.update(|ts| ts.push(t));
     }
 
@@ -299,14 +314,43 @@ impl Store {
         a
     }
 
+    /// Does the task belong to the current Bereich? (reactive)
+    pub fn in_space(&self, t: &Task) -> bool {
+        let sp = self.space.get();
+        self.profile
+            .with(|p| p.task_space(t).eq_ignore_ascii_case(&sp))
+    }
+
+    /// Does the category (or "no category") belong to the current Bereich?
+    pub fn category_in_space(&self, category: Option<&str>) -> bool {
+        let sp = self.space.get();
+        self.profile
+            .with(|p| p.category_space(category).eq_ignore_ascii_case(&sp))
+    }
+
     /// Top-level entries of the category filter: Überkategorien, then
     /// categories without one.
     pub fn tops(&self) -> Vec<String> {
         let areas = self.areas();
         self.profile.with(|p| {
             let mut v = p.category_groups.clone();
-            v.extend(areas.into_iter().filter(|a| p.category_parent(a).is_none()));
+            v.extend(
+                areas
+                    .into_iter()
+                    .filter(|a| p.category_parent(a).is_none() && !v_has(&p.category_groups, a)),
+            );
             v
+        })
+    }
+
+    /// Like `tops`, but only those of the current Bereich.
+    pub fn space_tops(&self) -> Vec<String> {
+        let sp = self.space.get();
+        let tops = self.tops();
+        self.profile.with(|p| {
+            tops.into_iter()
+                .filter(|t| p.space_for_top(t).eq_ignore_ascii_case(&sp))
+                .collect()
         })
     }
 

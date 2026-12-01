@@ -1,6 +1,6 @@
 use checko_core::{
-    done_tasks, group_by_top, open_appointments, open_tasks, open_todos, planned_groups,
-    trashed_tasks, PlanGroup, Task,
+    done_tasks, open_appointments, open_tasks, open_todos, planned_groups, trashed_tasks,
+    PlanGroup, Task,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
@@ -18,7 +18,6 @@ use crate::store::Store;
 
 #[derive(Clone, Copy, PartialEq)]
 enum View {
-    All,
     Open,
     Planned,
     Done,
@@ -33,10 +32,17 @@ pub fn TasksPage() -> impl IntoView {
     let area = RwSignal::new(None::<String>);
     // "?kategorie=Bad" (from a category block or the sidebar) sets the filter.
     let query = use_query_map();
+    // switching Privat / Arbeit clears the category filter
+    Effect::new(move |prev: Option<String>| {
+        let s = store.space.get();
+        if prev.is_some_and(|p| p != s) {
+            area.set(None);
+        }
+        s
+    });
     Effect::new(move |_| {
         match query.with(|q| q.get("ansicht")).as_deref() {
             Some("geplant") => view_tab.set(View::Planned),
-            Some("alle") => view_tab.set(View::All),
             _ => view_tab.set(View::Open),
         }
         if let Some(k) = query.with(|q| q.get("kategorie")) {
@@ -45,14 +51,28 @@ pub fn TasksPage() -> impl IntoView {
         }
     });
 
-    let open_count = move || store.tasks.with(|t| open_tasks(t, None).len());
-    let done_count = move || store.tasks.with(|t| done_tasks(t, None).len());
+    let open_count = move || {
+        store.tasks.with(|t| {
+            open_tasks(t, None)
+                .into_iter()
+                .filter(|t| store.in_space(t))
+                .count()
+        })
+    };
+    let done_count = move || {
+        store.tasks.with(|t| {
+            done_tasks(t, None)
+                .into_iter()
+                .filter(|t| store.in_space(t))
+                .count()
+        })
+    };
     let planned = move || {
         let a = area.get();
         store.tasks.with(|ts| {
             let ts: Vec<Task> = ts
                 .iter()
-                .filter(|t| store.matches(t, a.as_deref()))
+                .filter(|t| store.in_space(t) && store.matches(t, a.as_deref()))
                 .cloned()
                 .collect();
             planned_groups(&ts, None, crate::time::today())
@@ -70,12 +90,15 @@ pub fn TasksPage() -> impl IntoView {
         store.tasks.with(|ts| {
             let items: Vec<_> = match view_tab.get() {
                 View::Open => open_todos(ts, None),
-                View::Planned | View::All => Vec::new(),
+                View::Planned => Vec::new(),
                 View::Done => done_tasks(ts, None),
                 View::Trash => trashed_tasks(ts),
             }
             .into_iter()
-            .filter(|t| view_tab.get() == View::Trash || store.matches(t, a.as_deref()))
+            .filter(|t| {
+                view_tab.get() == View::Trash
+                    || (store.in_space(t) && store.matches(t, a.as_deref()))
+            })
             .cloned()
             .collect();
             items
@@ -90,31 +113,10 @@ pub fn TasksPage() -> impl IntoView {
         store.tasks.with(|ts| {
             open_appointments(ts, None)
                 .into_iter()
-                .filter(|t| store.matches(t, a.as_deref()))
+                .filter(|t| store.in_space(t) && store.matches(t, a.as_deref()))
                 .cloned()
                 .collect::<Vec<_>>()
         })
-    };
-
-    // "Alle": open tasks grouped by Überkategorie
-    let all_groups = move || {
-        let tops = store.tops();
-        store.tasks.with(|ts| {
-            store.profile.with(|p| {
-                group_by_top(open_tasks(ts, None), p, &tops)
-                    .into_iter()
-                    .map(|(g, v)| (g, v.into_iter().cloned().collect::<Vec<_>>()))
-                    .collect::<Vec<_>>()
-            })
-        })
-    };
-    // Offen: to-dos split into the Bereiche (Privat | Arbeit)
-    let spaces = move || store.profile.with(|p| p.space_names());
-    let in_space = move |space: String| {
-        list()
-            .into_iter()
-            .filter(|t| store.profile.with(|p| p.task_space(t) == space))
-            .collect::<Vec<_>>()
     };
 
     let tab = move |v: View, label: &'static str, count: Box<dyn Fn() -> usize + Send + Sync>| {
@@ -155,13 +157,12 @@ pub fn TasksPage() -> impl IntoView {
 
             <div class="toolbar">
                 <div class="segmented" role="tablist" aria-label="Ansicht">
-                    {tab(View::All, "Alle", Box::new(open_count))}
                     {tab(View::Open, "Offen", Box::new(open_count))}
                     {tab(View::Planned, "Geplant", Box::new(planned_count))}
                     {tab(View::Done, "Erledigt", Box::new(done_count))}
                     {tab(View::Trash, "Papierkorb", Box::new(trash_count))}
                 </div>
-                <Show when=move || !matches!(view_tab.get(), View::Trash | View::All)>
+                <Show when=move || view_tab.get() != View::Trash>
                     <AreaFilter area=area />
                 </Show>
                 <Show when=move || { view_tab.get() == View::Trash && trash_count() > 0 }>
@@ -179,88 +180,34 @@ pub fn TasksPage() -> impl IntoView {
                 </Show>
             </div>
 
-            <Show when=move || view_tab.get() == View::All>
-                <div class="planned all-view">
-                    <Show
-                        when=move || !all_groups().is_empty()
-                        fallback=|| view! { <section class="panel"><p class="empty-line px-3">"Alles erledigt. Zeit für etwas Neues!"</p></section> }
-                    >
-                        <For
-                            each=all_groups
-                            key=|(g, v)| (g.clone(), v.iter().map(|t| (t.meta.id, t.meta.updated_at)).collect::<Vec<_>>())
-                            children=move |(g, v)| {
-                                let open = RwSignal::new(true);
-                                let icon = crate::ui::category_icon(&g);
-                                let style = format!("--c:{}", crate::ui::area_color(&g));
-                                let n = v.len();
-                                view! {
-                                    <section class="plan-group all-group" style=style>
-                                        <h2 class="list-heading">
-                                            <button type="button" class="all-head" aria-expanded=move || open.get().to_string() on:click=move |_| open.update(|o| *o = !*o)>
-                                                <span class="group-chevron" class:closed=move || !open.get()><Icon glyph=Glyph::ChevronDown size=14 /></span>
-                                                <span class="area-icon" aria-hidden="true">{icon}</span>
-                                                {g.clone()}
-                                                <span class="count">{n}</span>
-                                            </button>
-                                        </h2>
-                                        <Show when=move || open.get()>
-                                            <section class="panel list-panel">
-                                                <ul class="task-list">
-                                                    {v.clone().into_iter().map(|t| view! { <TaskItem task=t /> }).collect_view()}
-                                                </ul>
-                                            </section>
-                                        </Show>
-                                    </section>
-                                }
-                            }
-                        />
-                    </Show>
-                </div>
-            </Show>
-
             <Show when=move || view_tab.get() == View::Open>
-                <div class="task-columns split">
-                    <For
-                        each=spaces
-                        key=|s| s.clone()
-                        children=move |space| {
-                            let label = space.clone();
-                            let icon = crate::ui::category_icon(&space);
-                            let items = {
-                                let space = space.clone();
-                                move || in_space(space.clone())
-                            };
-                            let items2 = items.clone();
-                            view! {
-                                <div class="task-col">
-                                    <h2 class="list-heading">
-                                        <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&label))>{icon}</span>
-                                        {label.clone()}
-                                        <span class="count">{move || items2().len()}</span>
-                                    </h2>
-                                    <section class="panel list-panel">
-                                        <Show
-                                            when={let items = items.clone(); move || !items().is_empty()}
-                                            fallback=|| view! { <p class="empty-line px-3">"Nichts offen."</p> }
-                                        >
-                                            <ul
-                                                class="task-list"
-                                                data-sortable=""
-                                                on:dragover=sortable::on_dragover
-                                                on:drop=move |e| sortable::on_drop(e, store)
-                                            >
-                                                <For
-                                                    each=items.clone()
-                                                    key=|t| (t.meta.id, t.meta.updated_at)
-                                                    children=move |t| view! { <TaskItem task=t sortable=true /> }
-                                                />
-                                            </ul>
-                                        </Show>
-                                    </section>
-                                </div>
-                            }
-                        }
-                    />
+                <div class="task-columns">
+                    <div class="task-col">
+                        <h2 class="list-heading">
+                            <span class="area-icon" aria-hidden="true" style=move || format!("--c:{}", crate::ui::area_color(&store.space.get()))>{move || crate::ui::category_icon(&store.space.get())}</span>
+                            {move || store.space.get()}
+                            <span class="count">{move || list().len()}</span>
+                        </h2>
+                        <section class="panel list-panel">
+                            <Show
+                                when=move || !list().is_empty()
+                                fallback=|| view! { <p class="empty-line px-3">"Nichts offen. Füge oben etwas hinzu!"</p> }
+                            >
+                                <ul
+                                    class="task-list"
+                                    data-sortable=""
+                                    on:dragover=sortable::on_dragover
+                                    on:drop=move |e| sortable::on_drop(e, store)
+                                >
+                                    <For
+                                        each=list
+                                        key=|t| (t.meta.id, t.meta.updated_at)
+                                        children=move |t| view! { <TaskItem task=t sortable=true /> }
+                                    />
+                                </ul>
+                            </Show>
+                        </section>
+                    </div>
                 </div>
                 <div class="task-col appt-below">
                     <h2 class="list-heading">
@@ -319,7 +266,7 @@ pub fn TasksPage() -> impl IntoView {
                             when=move || !list().is_empty()
                             fallback=move || {
                                 let text = match view_tab.get() {
-                                    View::Open | View::Planned | View::All => "Keine offenen To-dos. Füge oben eins hinzu!",
+                                    View::Open | View::Planned => "Keine offenen To-dos. Füge oben eins hinzu!",
                                     View::Done => "Noch nichts erledigt. Das erste Häkchen wartet!",
                                     View::Trash => "Der Papierkorb ist leer.",
                                 };

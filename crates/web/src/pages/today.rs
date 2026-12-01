@@ -7,7 +7,6 @@ use crate::components::{
     task_form::TaskForm,
     task_item::TaskItem,
     topbar::Topbar,
-    ui::toggle_group::{ToggleGroup, ToggleGroupItem},
 };
 use crate::store::Store;
 use crate::time::{greeting, today, today_label};
@@ -17,11 +16,8 @@ const WEEK: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 #[component]
 pub fn TodayPage() -> impl IntoView {
     let store = Store::get();
-    // Wechsel Privat / Arbeit (merkt sich die letzte Wahl)
+    // Privat / Arbeit: globaler Schalter in der Kopfzeile
     let space = store.space;
-    if space.get_untracked().is_empty() {
-        space.set(store.current_space());
-    }
     let today_list = move || {
         let sp = space.get();
         store.tasks.with(|t| {
@@ -106,31 +102,6 @@ pub fn TodayPage() -> impl IntoView {
                 <div class="hero-text">
                     <p class="hero-kicker">{today_label()}</p>
                     <h1 class="hero-title">{format!("{}!", greeting())}</h1>
-        <div class="hero-space" role="group" aria-label="Bereich wählen">
-            <ToggleGroup>
-                {move || {
-                    store
-                        .profile
-                        .with(|p| p.space_names())
-                        .into_iter()
-                        .map(|name| {
-                            let n = name.clone();
-                            let pick = name.clone();
-                            view! {
-                                <ToggleGroupItem
-                                    class="px-4"
-                                    title=format!("{name} anzeigen")
-                                    pressed=Signal::derive(move || space.get().eq_ignore_ascii_case(&n))
-                                    on_click=Callback::new(move |()| space.set(pick.clone()))
-                                >
-                                    {name}
-                                </ToggleGroupItem>
-                            }
-                        })
-                        .collect_view()
-                }}
-            </ToggleGroup>
-        </div>
                     <p class="hero-count" aria-live="polite">
                         {move || {
                             let (done, open) = counts();

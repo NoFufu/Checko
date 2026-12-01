@@ -8,7 +8,7 @@ use super::icon::{Glyph, Icon};
 pub fn Topbar() -> impl IntoView {
     view! {
             <header class="topbar">
-                <span></span>
+                <super::space_switch::SpaceSwitch />
                 <div class="flex items-center gap-2">
                     <super::theme::ThemeSwitch />
                     <a href=format!("{}/einstellungen", crate::BASE) class="btn-icon" aria-label="Einstellungen" title="Einstellungen">
@@ -59,6 +59,7 @@ pub fn MobileHeader() -> impl IntoView {
                 </a>
             </div>
         </header>
+        <div class="mobile-space"><super::space_switch::SpaceSwitch /></div>
         <button type="button" class="fab" aria-label="Neue Aufgabe" on:click=move |_| store.quick_add_open.set(true)>
             <Icon glyph=Glyph::Add size=26 />
         </button>

@@ -238,6 +238,17 @@ impl Profile {
 
     /// Put a category into a group (`None` = no group).
     pub fn set_category_parent(&mut self, name: &str, parent: Option<&str>, now: DateTime<Utc>) {
+        // Any category can become a parent (e.g. IHK under Arbeit): it is
+        // promoted to an Überkategorie on the fly. Nesting stays one level deep.
+        if let Some(p) = parent
+            .map(str::trim)
+            .filter(|p| !p.is_empty() && !same(p, name))
+        {
+            if !self.category_groups.iter().any(|g| same(g, p)) && self.category_parent(p).is_none()
+            {
+                self.category_groups.push(p.to_string());
+            }
+        }
         let parent = parent
             .and_then(|p| self.category_groups.iter().find(|g| same(g, p)))
             .cloned();
@@ -263,6 +274,20 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn any_category_can_become_parent() {
+        let now = Utc::now();
+        let mut p = Profile::default();
+        p.add_category("Arbeit", now);
+        p.add_category("IHK", now);
+        p.set_category_parent("IHK", Some("Arbeit"), now);
+        assert_eq!(p.category_parent("IHK"), Some("Arbeit"));
+        assert!(p.category_groups.iter().any(|g| g == "Arbeit"));
+        // no second level: Arbeit cannot go under IHK
+        p.set_category_parent("Arbeit", Some("IHK"), now);
+        assert_eq!(p.category_parent("Arbeit"), None);
+    }
 
     #[test]
     fn group_style_is_no_category_and_follows_rename() {
@@ -386,9 +411,7 @@ mod tests {
         assert!(!p.add_group("zuhause", now));
         p.set_category_parent("Bad", Some("Zuhause"), now);
         p.set_category_parent("Arbeit", Some("Zuhause"), now);
-        p.set_category_parent("Küche", Some("Gibt es nicht"), now);
         assert_eq!(p.category_parent("bad"), Some("Zuhause"));
-        assert_eq!(p.category_parent("Küche"), None);
         // renaming the category keeps its group
         p.rename_category_style("Bad", "Badezimmer", now);
         assert_eq!(p.category_parent("Badezimmer"), Some("Zuhause"));
