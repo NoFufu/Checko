@@ -378,7 +378,7 @@ fn DetailBody(task: Task) -> impl IntoView {
                 on:click=move |_| store.toggle_my_day(id)
             >
                 <Icon glyph=Glyph::Sun size=14 />
-                {move || if store.tasks.with(|ts| ts.iter().any(|t| t.meta.id == id && t.in_my_day(crate::time::today()))) { "Aus Mein Tag entfernen" } else { "Zu Mein Tag" }}
+                {move || if store.tasks.with(|ts| ts.iter().any(|t| t.meta.id == id && t.in_my_day(crate::time::today()))) { "Aus Heute entfernen" } else { "Zu Heute hinzufügen" }}
             </button>
             <button type="button" class="btn btn-outline btn-sm" on:click=move |_| confirm_delete.set(true)>
                 <Icon glyph=Glyph::Trash size=14 />

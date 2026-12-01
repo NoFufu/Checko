@@ -3,30 +3,37 @@ use chrono::Datelike;
 use leptos::prelude::*;
 
 use crate::components::{
-    area_filter::AreaFilter,
     icon::{Glyph, Icon},
     task_form::TaskForm,
     task_item::TaskItem,
     topbar::Topbar,
+    ui::toggle_group::{ToggleGroup, ToggleGroupItem},
 };
 use crate::store::Store;
 use crate::time::{greeting, today, today_label};
 
+const SPACE_KEY: &str = "checko.today.space";
 const WEEK: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 #[component]
 pub fn TodayPage() -> impl IntoView {
     let store = Store::get();
-    let filter = RwSignal::new(None::<String>);
-    let area = Signal::derive(move || filter.get());
+    // Wechsel Privat / Arbeit (merkt sich die letzte Wahl)
+    let space = RwSignal::new(
+        crate::store::load_string(SPACE_KEY)
+            .unwrap_or_else(|| store.profile.with_untracked(|p| p.space_names()[0].clone())),
+    );
+    Effect::new(move |_| crate::store::save_string(SPACE_KEY, &space.get()));
     let today_list = move || {
-        let a = area.get();
+        let sp = space.get();
         store.tasks.with(|t| {
-            today_tasks(t, None, today())
-                .into_iter()
-                .filter(|t| store.matches(t, a.as_deref()))
-                .cloned()
-                .collect::<Vec<_>>()
+            store.profile.with(|p| {
+                today_tasks(t, None, today())
+                    .into_iter()
+                    .filter(|t| p.task_space(t).eq_ignore_ascii_case(&sp))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
         })
     };
     let today_appts = move || {
@@ -37,21 +44,39 @@ pub fn TodayPage() -> impl IntoView {
         v.sort_by_key(|t| (t.due, t.due_time.is_some(), t.due_time));
         v
     };
-    // calendar events of today (respecting the category filter)
+    // calendar events of today (of the chosen Bereich)
     let today_events = move || {
-        let a = area.get();
+        let sp = space.get();
         let d = today();
         store.events.with(|e| {
             checko_core::items_between(e, &[], d, d)
                 .into_iter()
                 .filter(|i| {
-                    a.is_none()
-                        || i.category.as_deref().is_some_and(|c| {
-                            store.profile.with(|p| p.category_matches(c, a.as_deref()))
-                        })
+                    store.profile.with(|p| {
+                        p.category_space(i.category.as_deref())
+                            .eq_ignore_ascii_case(&sp)
+                    })
                 })
                 .collect::<Vec<_>>()
         })
+    };
+    // "3 von 5 erledigt" for the chosen Bereich
+    let counts = move || {
+        let sp = space.get();
+        let d = today();
+        let open_tasks = today_list().len();
+        let done_tasks = store.tasks.with(|ts| {
+            store.profile.with(|p| {
+                ts.iter()
+                    .filter(|t| !t.is_deleted() && t.done_on == Some(d))
+                    .filter(|t| p.task_space(t).eq_ignore_ascii_case(&sp))
+                    .count()
+            })
+        });
+        let evs = today_events();
+        let done_evs = evs.iter().filter(|e| e.done).count();
+        let open = open_tasks + (evs.len() - done_evs);
+        (done_tasks + done_evs, open)
     };
     let has_appts = move || !today_appts().is_empty() || !today_events().is_empty();
     let today_todos = move || {
@@ -83,7 +108,42 @@ pub fn TodayPage() -> impl IntoView {
                 <div class="hero-text">
                     <p class="hero-kicker">{today_label()}</p>
                     <h1 class="hero-title">{format!("{}!", greeting())}</h1>
-                    <div class="mt-6 flex flex-wrap gap-3">
+        <div class="hero-space" role="group" aria-label="Bereich wählen">
+            <ToggleGroup>
+                {move || {
+                    store
+                        .profile
+                        .with(|p| p.space_names())
+                        .into_iter()
+                        .map(|name| {
+                            let n = name.clone();
+                            let pick = name.clone();
+                            view! {
+                                <ToggleGroupItem
+                                    class="px-4"
+                                    title=format!("{name} anzeigen")
+                                    pressed=Signal::derive(move || space.get().eq_ignore_ascii_case(&n))
+                                    on_click=Callback::new(move |()| space.set(pick.clone()))
+                                >
+                                    {name}
+                                </ToggleGroupItem>
+                            }
+                        })
+                        .collect_view()
+                }}
+            </ToggleGroup>
+        </div>
+                    <p class="hero-count" aria-live="polite">
+                        {move || {
+                            let (done, open) = counts();
+                            if done + open == 0 {
+                                "Heute ist noch nichts geplant.".to_string()
+                            } else {
+                                format!("{done} von {} erledigt", done + open)
+                            }
+                        }}
+                    </p>
+                    <div class="mt-4 flex flex-wrap gap-3">
                         <a class="btn btn-primary btn-lg" href=format!("{}/aufgaben", crate::BASE)>
                             <Icon glyph=Glyph::Add size=18 />
                             "Aufgabe hinzufügen"
@@ -94,12 +154,8 @@ pub fn TodayPage() -> impl IntoView {
                         </a>
                     </div>
                 </div>
-                <HeroUpcoming />
+                <HeroUpcoming space=space />
             </section>
-
-            <div class="toolbar">
-                <AreaFilter area=filter />
-            </div>
 
             <div class="dash-grid">
                 <div class="dash-main">
@@ -109,7 +165,7 @@ pub fn TodayPage() -> impl IntoView {
                             <ul class="task-list">
                                 <For
                                     each=today_events
-                                    key=|i| (i.id, i.title.clone(), i.start, i.remind)
+                                    key=|i| (i.id, i.title.clone(), i.start, i.remind, i.done)
                                     children=|i| view! { <EventRow item=i /> }
                                 />
                                 <For
@@ -122,7 +178,7 @@ pub fn TodayPage() -> impl IntoView {
                     </Show>
                     <SectionHead icon=Glyph::Tasks title="Heute zu tun" />
                     <section class="panel">
-                        <TaskForm due_today=true area=area />
+                        <TaskForm due_today=true />
                         <Show
                             when=move || !today_todos().is_empty()
                             fallback=|| view! { <p class="empty-line">"Für heute ist nichts zu tun. Ein perfekter Start!"</p> }
@@ -141,6 +197,7 @@ pub fn TodayPage() -> impl IntoView {
                 <aside class="dash-side">
                     <SectionHead icon=Glyph::Calendar title="Demnächst" />
                     <UpcomingEvents />
+                    <DueSoon />
                 </aside>
             </div>
 
@@ -274,12 +331,27 @@ fn ProgressCard() -> impl IntoView {
 fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
     let store = Store::get();
     let id = item.id;
+    let (done, date) = (item.done, item.date);
     let time = item
         .start
         .map(|t| t.format("%H:%M").to_string())
         .unwrap_or_else(|| "Ganzer Tag".into());
     view! {
-        <li class="task-row appt event-row" on:click=move |_| store.event_detail.set(Some(id))>
+        <li class="task-row appt event-row" class:done=done on:click=move |_| store.event_detail.set(Some(id))>
+            <button
+                type="button"
+                class="check"
+                class:checked=done
+                aria-label=if done { "Wieder öffnen" } else { "Als erledigt markieren" }
+                on:click=move |e| {
+                    e.stop_propagation();
+                    store.toggle_event_done(id, date);
+                }
+            >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
             <span class="appt-time urgency-4">
                 <span class="appt-clock">{time}</span>
                 <span class="appt-day">"Heute"</span>
@@ -407,7 +479,7 @@ fn SectionHead(icon: Glyph, title: &'static str) -> impl IntoView {
 /// "Coming up": the next appointment with a countdown and a 14-day strip
 /// that shows how many free days lie in between.
 #[component]
-fn HeroUpcoming() -> impl IntoView {
+fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
     let store = Store::get();
     const DAYS: i64 = 14;
     let data = move || {
@@ -418,6 +490,13 @@ fn HeroUpcoming() -> impl IntoView {
                 checko_core::items_between(e, t, from, to)
                     .into_iter()
                     .filter(|i| !i.done && i.appointment)
+                    .filter(|i| {
+                        let sp = space.get();
+                        store.profile.with(|p| {
+                            p.category_space(i.category.as_deref())
+                                .eq_ignore_ascii_case(&sp)
+                        })
+                    })
                     .collect::<Vec<_>>()
             })
         })
@@ -444,13 +523,31 @@ fn HeroUpcoming() -> impl IntoView {
                         i.start.map(|t| t.format(" · %H:%M Uhr").to_string()).unwrap_or_default()
                     );
                     let color = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "#16a34a".to_string());
+                    let (kind, id, date) = (i.kind, i.id, i.date);
                     view! {
                         <div class="upnext-head">
                             <span class="upnext-kicker">"Als Nächstes"</span>
                             <span class="upnext-when" style=format!("--c:{color}")>{when}</span>
                         </div>
-                        <p class="upnext-title">{i.title.clone()}</p>
-                        <p class="upnext-detail">{detail}</p>
+                        <div class="upnext-main">
+                            <button
+                                type="button"
+                                class="upnext-check"
+                                aria-label=format!("„{}“ als erledigt markieren", i.title)
+                                on:click=move |_| match kind {
+                                    checko_core::ItemKind::Event => store.toggle_event_done(id, date),
+                                    checko_core::ItemKind::Task => store.complete(id),
+                                }
+                            >
+                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                                    <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                            <div>
+                                <p class="upnext-title">{i.title.clone()}</p>
+                                <p class="upnext-detail">{detail}</p>
+                            </div>
+                        </div>
                     }
                         .into_any()
                 }
@@ -505,5 +602,56 @@ fn HeroUpcoming() -> impl IntoView {
                 (free > 0).then(|| view! { <p class="upnext-gap">{format!("{free} {} frei bis dahin", if free == 1 { "Tag" } else { "Tage" })}</p> })
             }}
         </div>
+    }
+}
+
+/// Tasks due in the next days that are not on the list yet: one tap puts them on "Heute".
+#[component]
+fn DueSoon() -> impl IntoView {
+    let store = Store::get();
+    let items = move || {
+        store.tasks.with(|ts| {
+            checko_core::my_day_suggestions(ts, today())
+                .into_iter()
+                .filter(|(s, _)| *s == checko_core::Suggestion::DueSoon)
+                .map(|(_, t)| t.clone())
+                .take(5)
+                .collect::<Vec<_>>()
+        })
+    };
+    view! {
+        <Show when=move || !items().is_empty()>
+            <SectionHead icon=Glyph::Tasks title="Bald fällig" />
+            <section class="panel list-panel">
+                <ul class="suggest-list">
+                    <For
+                        each=items
+                        key=|t| (t.meta.id, t.meta.updated_at)
+                        children=move |t| {
+                            let id = t.meta.id;
+                            let title = t.title.clone();
+                            let when = t.due.map(|d| crate::time::due_label(d, today())).unwrap_or_default();
+                            view! {
+                                <li class="suggest-row">
+                                    <button type="button" class="suggest-title" on:click=move |_| store.detail.set(Some(id))>
+                                        <span>{t.title.clone()}</span>
+                                        <span class="suggest-why">{when}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn-icon"
+                                        aria-label=format!("„{title}“ zu Heute hinzufügen")
+                                        title="Zu Heute hinzufügen"
+                                        on:click=move |_| store.toggle_my_day(id)
+                                    >
+                                        <Icon glyph=Glyph::Add size=18 />
+                                    </button>
+                                </li>
+                            }
+                        }
+                    />
+                </ul>
+            </section>
+        </Show>
     }
 }

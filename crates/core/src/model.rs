@@ -183,6 +183,8 @@ pub struct Profile {
     pub space_of: Vec<(String, String)>,
     /// Sidebar links the user switched off (by label, e.g. "Notizen").
     pub nav_hidden: Vec<String>,
+    /// Own order of the main sidebar links (by label); missing ones follow in default order.
+    pub nav_order: Vec<String>,
     /// How category icons look: "" = coloured tile, "emoji" = plain emoji,
     /// "punkt" = small coloured dot.
     pub category_look: String,
