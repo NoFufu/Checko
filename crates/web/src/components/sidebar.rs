@@ -1,13 +1,13 @@
 use leptos::prelude::*;
 use leptos_router::components::A;
 
-use super::icon::{Glyph, Icon};
 use super::categories::StyleGrid;
+use super::icon::{Glyph, Icon};
 use super::logo::Logo;
+use super::task_item::DRAG_TYPE;
 use super::ui::alert_dialog::AlertDialog;
 use super::ui::popover::{Popover, PopoverContent};
 use super::ui::tooltip::Tooltip;
-use super::task_item::DRAG_TYPE;
 use crate::store::Store;
 use crate::time::today;
 use crate::ui::area_color;
@@ -399,23 +399,32 @@ fn CategoryMenu(name: String) -> impl IntoView {
     let mode = RwSignal::new(MenuMode::List);
     let confirm = RwSignal::new(false);
     let new_name = RwSignal::new(name.clone());
-    Effect::new(move |_| if open.get() { mode.set(MenuMode::List); });
+    Effect::new(move |_| {
+        if open.get() {
+            mode.set(MenuMode::List);
+        }
+    });
     // after a switch the clicked button is gone: move the focus into the new view
     Effect::new(move |_| {
         mode.track();
         set_timeout(
             || {
-                let first = web_sys::window()
-                    .and_then(|w| w.document())
-                    .and_then(|d| d.query_selector(".cat-menu .pop-panel input, .cat-menu .pop-panel button").ok().flatten());
-                if let Some(el) = first.and_then(|e| wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(e).ok()) {
+                let first = web_sys::window().and_then(|w| w.document()).and_then(|d| {
+                    d.query_selector(".cat-menu .pop-panel input, .cat-menu .pop-panel button")
+                        .ok()
+                        .flatten()
+                });
+                if let Some(el) = first
+                    .and_then(|e| wasm_bindgen::JsCast::dyn_into::<web_sys::HtmlElement>(e).ok())
+                {
                     let _ = el.focus();
                 }
             },
             std::time::Duration::from_millis(0),
         );
     });
-    let (n_rename, n_style, n_del, n_label) = (name.clone(), name.clone(), name.clone(), name.clone());
+    let (n_rename, n_style, n_del, n_label) =
+        (name.clone(), name.clone(), name.clone(), name.clone());
     let delete_name = name.clone();
     let reset_name = name.clone();
     view! {
