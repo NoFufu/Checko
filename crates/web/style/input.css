@@ -1595,3 +1595,47 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .topbar > .space-switch { margin-right: auto; }
 .space-switch button[data-state="on"] { background: #2f7d52; font-weight: 700; }
 .space-switch button { transition: none !important; }
+
+/* ===== Ruhiger Look: flache Zeilen, kein Leuchten, keine Farbbalken ===== */
+.sidebar .nav-item::before, .sidebar .group-head::before, .task-row::before,
+.sidebar .nav-item::after, .sidebar .group-head::after, .task-row::after { display: none; }
+/* Aufgaben-Zeilen: transparent, dünne Trennlinie, dezenter Hover */
+.task-row { background: transparent; border-radius: 0.6rem; }
+.task-row + .task-row { border-top: 1px solid var(--border); }
+.task-list { gap: 0; }
+.task-row:hover, .task-row.selected { background: var(--panel-soft); }
+.task-row.selected, .note-item.active { box-shadow: none; }
+.all-view .task-list { gap: 0; }
+/* Seitenleiste: flache Zeilen ohne Rahmen, Farbe oder Balken */
+.sidebar .folder > .folder-link, .sidebar .cat-group-row { border: 0; background: transparent; border-radius: 10px; }
+.sidebar .cat-group-row { border-left: 0; }
+.sidebar .folder > .folder-link:hover, .sidebar .cat-group-row:hover { background: var(--panel-soft); }
+.sidebar .folder > .folder-link[aria-current="page"] { background: var(--panel-soft); font-weight: 700; }
+.sidebar .area-list { gap: 2px; }
+.sidebar .cat-group-items { gap: 2px; border-left: 1px solid var(--border); }
+.sidebar .cat-group-items > .folder::before { border-top: 1px solid var(--border); }
+/* Symbole größer und ohne Kachel */
+.sidebar .folder-link .cat-icon, .sidebar .cat-group-link .cat-icon,
+.sidebar .cat-group-items .folder-link .cat-icon {
+  width: 28px; height: 28px; border-radius: 0; font-size: 21px; line-height: 1;
+  background: none; box-shadow: none; color: var(--c, var(--text));
+}
+.sidebar .cat-group-items .folder-link .cat-icon { width: 26px; height: 26px; font-size: 19px; }
+.sidebar .nav-item .checko-icon, .sidebar .group-head .checko-icon { width: 24px; height: 24px; }
+.cat-icon { background: none; box-shadow: none; font-size: 1.35rem; width: 2rem; height: 2rem; border-radius: 0; color: var(--c, var(--text)); }
+.cat-icon-sm { font-size: 1.15rem; width: 1.6rem; height: 1.6rem; }
+/* Zähler: schlichte graue Zahl */
+.sidebar .nav-count, .sidebar .folder .nav-count, .sidebar .cat-group .nav-count, .folder .nav-count {
+  background: transparent !important; border: 0; color: var(--muted) !important; font-weight: 500; font-size: 0.8rem; min-width: 0; padding: 0 0.25rem;
+}
+/* Kategorie-Hinweis an Aufgaben: grau statt farbiger Kachel */
+.cat-chip, .cat-chip:hover { background: transparent; box-shadow: none; color: var(--muted); border: 0; padding: 0; transform: none; }
+.cat-chip:hover { color: var(--text); }
+.cat-chip-icon { font-size: 1rem; }
+.cat-space-chip { background: var(--panel-soft); }
+/* Termin-Zeitblock: flach, ohne Rahmen und Schatten */
+.appt-time, .appt-time.urgency-1, .appt-time.urgency-2, .appt-time.urgency-3, .appt-time.urgency-4, .appt-time.overdue { box-shadow: none; outline: 0; }
+.appt-time.urgency-1, .appt-time.overdue { background: #dc2626; }
+.appt-time.urgency-2 { background: #ea580c; }
+.appt-time.urgency-3 { background: #a16207; color: #fff; }
+.appt-time.urgency-4 { background: var(--panel-soft); color: var(--text); }
