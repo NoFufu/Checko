@@ -184,6 +184,7 @@ impl Sync {
             store.notes.track();
             store.shopping.track();
             store.events.track();
+            store.tech.track();
             store.profile.track();
             if prev.is_none() {
                 return; // initial run
@@ -353,6 +354,15 @@ impl Sync {
                 since,
             ))
         });
+        store.tech.with_untracked(|e| {
+            changes.extend(changes_of(
+                "tech",
+                e,
+                |x: &checko_core::TechEntry| x.meta.id,
+                |x| x.meta.updated_at,
+                since,
+            ))
+        });
         store.profile.with_untracked(|p| {
             let at = p.updated_at.unwrap_or_default();
             if since.is_none_or(|s| at > s) {
@@ -421,6 +431,13 @@ impl Sync {
                         &r.changes,
                         "event",
                         |x: &Event| x.meta.id,
+                        |x| x.meta.updated_at,
+                    );
+                    merge(
+                        store.tech,
+                        &r.changes,
+                        "tech",
+                        |x: &checko_core::TechEntry| x.meta.id,
                         |x| x.meta.updated_at,
                     );
                     if let Some(remote) = r

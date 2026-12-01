@@ -408,6 +408,21 @@ async function main() {
       expect((await page.locator('.note-item').first().innerText()).includes('Check-up Notiz'), 'Notiz nicht gespeichert');
     });
 
+    await flow('Technik-Protokoll nur im Bereich Arbeit', async () => {
+      await nav(page, 'Heute');
+      await page.locator('.hero-space button', { hasText: 'Privat' }).click();
+      expect((await page.locator('.nav-item:has-text("Technik")').count()) === 0, 'Technik in Privat sichtbar');
+      await page.locator('.hero-space button', { hasText: 'Arbeit' }).click();
+      await nav(page, 'Technik');
+      await page.selectOption('#tech-room', { label: '134 [37]' });
+      await page.locator('#tech-text').fill('Beamer und 2 Mikrofone');
+      await page.locator('button', { hasText: 'Speichern' }).first().click();
+      await page.locator('.tech-item', { hasText: 'Beamer und 2 Mikrofone' }).waitFor();
+      await nav(page, 'Heute');
+      await page.locator('.hero-space button', { hasText: 'Privat' }).click();
+      expect((await page.locator('.nav-item:has-text("Technik")').count()) === 0, 'Technik nach Wechsel zu Privat sichtbar');
+    });
+
     await flow('Kategorie umbenennen, Emoji ändern und Fokus-Modus', async () => {
       await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400);
       await page.waitForTimeout(400);

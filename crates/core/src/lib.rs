@@ -17,6 +17,7 @@ pub mod planned;
 pub mod shopping;
 pub mod spaces;
 pub mod tasks;
+pub mod tech;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
 pub use calendar::{
@@ -38,3 +39,4 @@ pub use planned::{planned_groups, PlanGroup};
 pub use shopping::*;
 pub use spaces::{group_by_top, DEFAULT_SPACES};
 pub use tasks::*;
+pub use tech::{tech_recent, TechEntry, DEFAULT_ROOMS, WORK_SPACE};

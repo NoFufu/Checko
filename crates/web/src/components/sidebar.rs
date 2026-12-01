@@ -199,6 +199,12 @@ pub fn Sidebar() -> impl IntoView {
                         let label = it.label;
                         view! { <Show when=move || label == "Aufgaben" || store.nav_shown(label)>{nav_link(it, store)}</Show> }
                     }).collect_view()}}
+                    <Show when=move || store.in_work()>
+                        <A href=format!("{BASE}/technik") exact=true attr:class="nav-item" attr:title="Technik">
+                            <Icon glyph=Glyph::Settings size=20 />
+                            <span class="nav-label">"Technik"</span>
+                        </A>
+                    </Show>
                 </nav>
 
                 <div class="sidebar-divider" role="separator"></div>
