@@ -3,6 +3,7 @@
 pub mod achievements;
 pub mod calendar;
 pub mod categories;
+pub mod convert;
 pub mod gamification;
 pub mod heatmap;
 pub mod ics;
@@ -26,6 +27,7 @@ pub use calendar::{
     WEEKDAY_SHORT,
 };
 pub use categories::*;
+pub use convert::{event_to_task, task_to_event};
 pub use gamification::{level_for_xp, xp_for_task, LevelProgress};
 pub use heatmap::{heatmap, HeatDay};
 pub use ics::{merge_ics, parse_ics, IcsEvent, ImportStats};

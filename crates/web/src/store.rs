@@ -645,6 +645,41 @@ impl Store {
         self.notify("Termin gelöscht", Some(Undo::EventTrash(id)));
     }
 
+    /// Turn a to-do into an appointment (the to-do is removed for good, also on other
+    /// devices). Opens the new appointment so time and end can be set.
+    pub fn task_to_event(&self, id: Uuid) {
+        let Some(t) = self
+            .tasks
+            .with_untracked(|ts| ts.iter().find(|t| t.meta.id == id).cloned())
+        else {
+            return;
+        };
+        let e = checko_core::task_to_event(&t, today(), now());
+        let new_id = e.meta.id;
+        self.add_event(e);
+        self.purge(id);
+        self.detail.set(None);
+        self.event_detail.set(Some(new_id));
+        self.notify("In einen Termin umgewandelt", None);
+    }
+
+    /// Turn an appointment into a to-do (the appointment is deleted, also on other devices).
+    pub fn event_to_task(&self, id: Uuid) {
+        let Some(e) = self
+            .events
+            .with_untracked(|es| es.iter().find(|e| e.meta.id == id).cloned())
+        else {
+            return;
+        };
+        let t = checko_core::event_to_task(&e, today(), now());
+        let new_id = t.meta.id;
+        self.tasks.update(|ts| ts.push(t));
+        self.edit_event(id, |e| e.meta.deleted_at = Some(now()));
+        self.event_detail.set(None);
+        self.detail.set(Some(new_id));
+        self.notify("In eine Aufgabe umgewandelt", None);
+    }
+
     /// Move a calendar item (event or task) to another day.
     pub fn move_to_day(&self, kind: checko_core::ItemKind, id: Uuid, day: NaiveDate) {
         match kind {

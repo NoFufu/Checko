@@ -363,6 +363,24 @@ async function main() {
       expect(ev?.remind === 120 && JSON.stringify(ev.remind_more) === '[30]', `Erinnerungen nicht gespeichert (${ev?.remind} ${JSON.stringify(ev?.remind_more)})`);
     });
 
+    await flow('Termin in Aufgabe umwandeln und zurück, ohne Doppelungen', async () => {
+      const count = (key, title) => page.evaluate(([k, t]) => JSON.parse(localStorage.getItem(k) || '[]').filter((x) => x.title === t && !x.meta.deleted_at).length, [key, title]);
+      const T = 'Elternabend Grundschule';
+      await page.locator('.cal-chip', { hasText: T }).first().click();
+      const ed = page.locator('.drawer[aria-label="Termin bearbeiten"]');
+      await ed.locator('.drawer-foot button', { hasText: 'In Aufgabe umwandeln' }).click();
+      await page.locator('.drawer[aria-label="Aufgabe bearbeiten"]').waitFor();
+      await page.waitForTimeout(300);
+      expect((await count('checko.events.v1', T)) === 0 && (await count('checko.tasks.v1', T)) === 1, 'Nach Umwandlung in Aufgabe: Termin/Aufgabe-Anzahl falsch');
+      const task = await page.evaluate((t) => JSON.parse(localStorage.getItem('checko.tasks.v1') || '[]').find((x) => x.title === t), T);
+      expect(task?.remind === 120 && JSON.stringify(task.remind_more) === '[30]', 'Erinnerungen gingen bei der Umwandlung verloren');
+      await page.locator('.drawer .drawer-foot button', { hasText: 'In Termin umwandeln' }).click();
+      await page.locator('.drawer[aria-label="Termin bearbeiten"]').waitFor();
+      await page.waitForTimeout(300);
+      expect((await count('checko.events.v1', T)) === 1 && (await count('checko.tasks.v1', T)) === 0, 'Nach Rückumwandlung: Termin/Aufgabe-Anzahl falsch');
+      await page.keyboard.press('Escape');
+    });
+
     await flow('Kalender-Datei (.ics) importieren, erneuter Import ohne Doppelungen', async () => {
       await page.locator('.cal-import summary').click();
       const ics = ['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:checkup-1','SUMMARY:Outlook Teammeeting',
