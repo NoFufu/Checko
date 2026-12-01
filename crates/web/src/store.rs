@@ -26,6 +26,16 @@ fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
 
+pub fn load_string(key: &str) -> Option<String> {
+    storage().and_then(|s| s.get_item(key).ok().flatten())
+}
+
+pub fn save_string(key: &str, value: &str) {
+    if let Some(s) = storage() {
+        let _ = s.set_item(key, value);
+    }
+}
+
 pub fn load<T: DeserializeOwned + Default>(key: &str) -> T {
     storage()
         .and_then(|s| s.get_item(key).ok().flatten())
@@ -537,6 +547,13 @@ impl Store {
                 f(e);
                 e.meta.updated_at = now();
             }
+        });
+    }
+
+    /// Tick off / reopen one occurrence of an event.
+    pub fn toggle_event_done(&self, id: Uuid, date: NaiveDate) {
+        self.edit_event(id, |e| {
+            e.toggle_done(date);
         });
     }
 

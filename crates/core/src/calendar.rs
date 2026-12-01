@@ -156,6 +156,9 @@ pub struct Event {
     /// File the event was imported from (e.g. "outlook.ics"), to remove an import again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_name: Option<String>,
+    /// Days on which this event (or one occurrence of a repeating event) was ticked off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done_dates: Vec<NaiveDate>,
 }
 
 impl Event {
@@ -173,6 +176,18 @@ impl Event {
             remind_more: Vec::new(),
             source_uid: None,
             source_name: None,
+            done_dates: Vec::new(),
+        }
+    }
+
+    /// Tick off or reopen the occurrence on `date`; returns whether it is now done.
+    pub fn toggle_done(&mut self, date: NaiveDate) -> bool {
+        if let Some(i) = self.done_dates.iter().position(|d| *d == date) {
+            self.done_dates.remove(i);
+            false
+        } else {
+            self.done_dates.push(date);
+            true
         }
     }
 
@@ -231,7 +246,7 @@ pub fn items_between(
                 start: e.start,
                 end: e.end,
                 category: e.category.clone(),
-                done: false,
+                done: e.done_dates.contains(&d),
                 priority: None,
                 repeats: e.recurrence.is_some(),
                 appointment: true,
@@ -399,6 +414,18 @@ mod tests {
 
     fn d(y: i32, m: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    }
+
+    #[test]
+    fn event_done_only_for_one_occurrence() {
+        let mut e = Event::new("Miete zahlen", d(2026, 12, 1), Utc::now());
+        e.recurrence = Some(Recurrence::every(Freq::Monthly));
+        assert!(e.toggle_done(d(2026, 12, 1)));
+        let items = items_between(&[e.clone()], &[], d(2026, 12, 1), d(2027, 1, 31));
+        let done: Vec<_> = items.iter().map(|i| i.done).collect();
+        assert_eq!(done, vec![true, false]);
+        assert!(!e.toggle_done(d(2026, 12, 1)));
+        assert!(e.done_dates.is_empty());
     }
 
     #[test]

@@ -518,11 +518,9 @@ fn AgendaRow(item: CalendarItem) -> impl IntoView {
                     {item.repeats.then_some(" · wiederholt sich")}
                 </span>
             </span>
-            {if is_event {
-                view! { <span class="agenda-open" aria-hidden="true"><Icon glyph=Glyph::ChevronDown size=16 /></span> }
-                    .into_any()
-            } else {
+            {{
                 let done = item.done;
+                let date = item.date;
                 view! {
                     <button
                         type="button"
@@ -531,7 +529,13 @@ fn AgendaRow(item: CalendarItem) -> impl IntoView {
                         aria-label=if done { "Wieder öffnen" } else { "Abhaken" }
                         on:click=move |e| {
                             e.stop_propagation();
-                            if done { store.reopen(id) } else { store.complete(id) }
+                            if is_event {
+                                store.toggle_event_done(id, date);
+                            } else if done {
+                                store.reopen(id)
+                            } else {
+                                store.complete(id)
+                            }
                         }
                     >
                         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
@@ -539,7 +543,6 @@ fn AgendaRow(item: CalendarItem) -> impl IntoView {
                         </svg>
                     </button>
                 }
-                    .into_any()
             }}
         </li>
     }

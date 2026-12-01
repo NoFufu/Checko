@@ -71,6 +71,14 @@ impl Profile {
         }
     }
 
+    /// Bereich of a category (or of "no category" = the first Bereich).
+    pub fn category_space(&self, category: Option<&str>) -> String {
+        match category {
+            Some(c) => self.space_for_top(self.top_level(c)),
+            None => self.space_names()[0].clone(),
+        }
+    }
+
     pub fn set_space_for_top(&mut self, top: &str, space: &str, now: DateTime<Utc>) {
         self.space_of.retain(|(t, _)| !same(t, top));
         self.space_of.push((top.to_string(), space.to_string()));
@@ -151,6 +159,13 @@ mod tests {
         assert!(p.task_matches(&task(Some("Bad")), Some("Bad")));
         assert!(!p.task_matches(&task(Some("IHK")), Some("Wohnung")));
         assert!(p.task_matches(&task(None), None));
+    }
+
+    #[test]
+    fn category_space_defaults() {
+        let p = Profile::default();
+        assert_eq!(p.category_space(None), "Privat");
+        assert_eq!(p.category_space(Some("Arbeit")), "Arbeit");
     }
 
     #[test]
