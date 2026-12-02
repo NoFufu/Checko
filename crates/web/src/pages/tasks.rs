@@ -1,5 +1,5 @@
 use checko_core::{
-    done_tasks, open_appointments, open_tasks, open_todos, planned_groups, trashed_tasks,
+    done_tasks, group_by_category, open_appointments, open_tasks, open_todos, planned_groups, trashed_tasks,
     PlanGroup, Task,
 };
 use leptos::prelude::*;
@@ -183,51 +183,23 @@ pub fn TasksPage() -> impl IntoView {
             <Show when=move || view_tab.get() == View::Open>
                 <div class="task-columns">
                     <div class="task-col">
-                        <h2 class="list-heading">
-                            <span class="area-icon" aria-hidden="true" style=move || format!("--c:{}", crate::ui::area_color(&store.space.get()))>{move || crate::ui::category_icon(&store.space.get())}</span>
-                            {move || store.space.get()}
-                            <span class="count">{move || list().len()}</span>
-                        </h2>
-                        <section class="panel list-panel">
-                            <Show
-                                when=move || !list().is_empty()
-                                fallback=|| view! { <p class="empty-line px-3">"Nichts offen. Füge oben etwas hinzu!"</p> }
-                            >
-                                <ul
-                                    class="task-list"
-                                    data-sortable=""
-                                    on:dragover=sortable::on_dragover
-                                    on:drop=move |e| sortable::on_drop(e, store)
-                                >
-                                    <For
-                                        each=list
-                                        key=|t| (t.meta.id, t.meta.updated_at)
-                                        children=move |t| view! { <TaskItem task=t sortable=true /> }
-                                    />
-                                </ul>
-                            </Show>
-                        </section>
+                        <Grouped
+                            items=Signal::derive(list)
+                            sortable=true
+                            empty="Nichts offen. Füge oben etwas hinzu!"
+                        />
                     </div>
                 </div>
                 <div class="task-col appt-below">
-                    <h2 class="list-heading">
+                    <h2 class="list-heading list-heading-main">
                         <Icon glyph=Glyph::Calendar size=16 />
                         "Termine"
                     </h2>
-                    <section class="panel list-panel appt-panel">
-                        <Show
-                            when=move || !appointments().is_empty()
-                            fallback=|| view! { <p class="empty-line px-3">"Keine Termine. Alles mit Uhrzeit landet hier."</p> }
-                        >
-                            <ul class="task-list">
-                                <For
-                                    each=appointments
-                                    key=|t| (t.meta.id, t.meta.updated_at)
-                                    children=move |t| view! { <TaskItem task=t /> }
-                                />
-                            </ul>
-                        </Show>
-                    </section>
+                    <Grouped
+                        items=Signal::derive(appointments)
+                        sortable=false
+                        empty="Keine Termine. Alles mit Uhrzeit landet hier."
+                    />
                 </div>
             </Show>
 
@@ -258,7 +230,19 @@ pub fn TasksPage() -> impl IntoView {
                 </div>
             </Show>
 
-            <Show when=move || matches!(view_tab.get(), View::Done | View::Trash)>
+            <Show when=move || view_tab.get() == View::Done>
+                <div class="task-columns">
+                    <div class="task-col">
+                        <Grouped
+                            items=Signal::derive(list)
+                            sortable=false
+                            empty="Noch nichts erledigt. Das erste Häkchen wartet!"
+                        />
+                    </div>
+                </div>
+            </Show>
+
+            <Show when=move || view_tab.get() == View::Trash>
             <div class="task-columns">
                 <div class="task-col">
                     <section class="panel list-panel">
@@ -291,5 +275,89 @@ pub fn TasksPage() -> impl IntoView {
             </div>
             </Show>
         </div>
+    }
+}
+
+type SubGroups = Vec<(String, Vec<Task>)>;
+
+/// Tasks ordered like the sidebar: Überkategorie, inside it first the tasks
+/// without subcategory, then one group per subcategory.
+#[component]
+fn Grouped(
+    items: Signal<Vec<Task>>,
+    sortable: bool,
+    empty: &'static str,
+) -> impl IntoView {
+    let store = expect_context::<Store>();
+    let groups = move || {
+        let tops = store.space_tops();
+        let cats = store.areas();
+        let items = items.get();
+        store.profile.with(|p| {
+            group_by_category(items.iter().collect(), p, &tops, &cats)
+                .into_iter()
+                .map(|g| {
+                    let n = g.count();
+                    let direct: Vec<Task> = g.direct.into_iter().cloned().collect();
+                    let subs: SubGroups = g
+                        .subs
+                        .into_iter()
+                        .map(|(name, v)| (name, v.into_iter().cloned().collect()))
+                        .collect();
+                    (g.name, n, direct, subs)
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let list = move |tasks: Vec<Task>| {
+        view! {
+            <section class="panel list-panel">
+                <ul
+                    class="task-list"
+                    attr:data-sortable=sortable.then_some("")
+                    on:dragover=move |e| if sortable { sortable::on_dragover(e) }
+                    on:drop=move |e| if sortable { sortable::on_drop(e, store) }
+                >
+                    {tasks.into_iter().map(|t| view! { <TaskItem task=t sortable=sortable /> }).collect_view()}
+                </ul>
+            </section>
+        }
+    };
+    view! {
+        <Show
+            when=move || !items.with(|v| v.is_empty())
+            fallback=move || view! { <section class="panel list-panel"><p class="empty-line px-3">{empty}</p></section> }
+        >
+            {move || groups().into_iter().map(|(name, n, direct, subs)| {
+                let has_subs = !subs.is_empty();
+                let direct_view = (!direct.is_empty()).then(|| view! {
+                    <div class="cat-sub">
+                        {has_subs.then(|| view! { <h3 class="sub-heading">"Allgemein"</h3> })}
+                        {list(direct)}
+                    </div>
+                });
+                let subs_view = subs.into_iter().map(|(sub, v)| view! {
+                    <div class="cat-sub">
+                        <h3 class="sub-heading">
+                            <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&sub))>{crate::ui::category_icon(&sub)}</span>
+                            {sub}
+                            <span class="count">{v.len()}</span>
+                        </h3>
+                        {list(v)}
+                    </div>
+                }).collect_view();
+                view! {
+                    <section class="cat-group">
+                        <h2 class="list-heading">
+                            <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&name))>{crate::ui::category_icon(&name)}</span>
+                            {name}
+                            <span class="count">{n}</span>
+                        </h2>
+                        {direct_view}
+                        {subs_view}
+                    </section>
+                }
+            }).collect_view()}
+        </Show>
     }
 }

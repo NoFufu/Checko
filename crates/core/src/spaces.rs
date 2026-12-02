@@ -124,6 +124,69 @@ pub fn group_by_top<'a>(
     out
 }
 
+/// One Überkategorie with its tasks: those directly in it first, then one
+/// group per subcategory (same structure as the sidebar).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TopGroup<'a> {
+    pub name: String,
+    pub direct: Vec<&'a Task>,
+    pub subs: Vec<(String, Vec<&'a Task>)>,
+}
+
+impl TopGroup<'_> {
+    pub fn count(&self) -> usize {
+        self.direct.len() + self.subs.iter().map(|(_, v)| v.len()).sum::<usize>()
+    }
+}
+
+/// Tasks grouped like the sidebar: Überkategorie (order of `tops`), inside it
+/// the tasks without subcategory, then one group per subcategory (order of
+/// `categories`). Tasks without a category come last under "Ohne Kategorie".
+pub fn group_by_category<'a>(
+    tasks: Vec<&'a Task>,
+    profile: &Profile,
+    tops: &[String],
+    categories: &[String],
+) -> Vec<TopGroup<'a>> {
+    let mut out: Vec<TopGroup> = tops
+        .iter()
+        .map(|t| TopGroup { name: t.clone(), direct: Vec::new(), subs: Vec::new() })
+        .collect();
+    let mut rest = Vec::new();
+    for t in tasks {
+        let Some(cat) = t.categories().first().map(|c| c.to_string()) else {
+            rest.push(t);
+            continue;
+        };
+        let top = profile.top_level(&cat).to_string();
+        let at = match out.iter().position(|g| same(&g.name, &top)) {
+            Some(i) => i,
+            None => {
+                out.push(TopGroup { name: top.clone(), direct: Vec::new(), subs: Vec::new() });
+                out.len() - 1
+            }
+        };
+        let g = &mut out[at];
+        if same(&cat, &top) {
+            g.direct.push(t);
+        } else if let Some((_, v)) = g.subs.iter_mut().find(|(n, _)| same(n, &cat)) {
+            v.push(t);
+        } else {
+            g.subs.push((cat, vec![t]));
+        }
+    }
+    out.retain(|g| g.count() > 0);
+    for g in &mut out {
+        g.subs.sort_by_key(|(n, _)| {
+            categories.iter().position(|c| same(c, n)).unwrap_or(usize::MAX)
+        });
+    }
+    if !rest.is_empty() {
+        out.push(TopGroup { name: "Ohne Kategorie".to_string(), direct: rest, subs: Vec::new() });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,6 +243,30 @@ mod tests {
         assert_eq!(p.space_names(), vec!["Zuhause", "Job"]);
         // old assignment points to a Bereich that no longer exists
         assert_eq!(p.task_space(&task(Some("Bad"))), "Zuhause");
+    }
+
+    #[test]
+    fn grouping_by_category() {
+        let mut p = profile();
+        p.add_category("Zugänge", Utc::now());
+        p.set_category_parent("Zugänge", Some("Arbeit"), Utc::now());
+        let ts = [
+            task(Some("Zugänge")),
+            task(Some("IHK")),
+            task(Some("Arbeit")),
+            task(Some("IHK")),
+            task(None),
+        ];
+        let tops = vec!["Arbeit".to_string()];
+        let cats = vec!["IHK".to_string(), "Zugänge".to_string()];
+        let g = group_by_category(ts.iter().collect(), &p, &tops, &cats);
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[0].name, "Arbeit");
+        assert_eq!(g[0].direct.len(), 1);
+        let subs: Vec<_> = g[0].subs.iter().map(|(n, v)| (n.as_str(), v.len())).collect();
+        assert_eq!(subs, vec![("IHK", 2), ("Zugänge", 1)]);
+        assert_eq!(g[0].count(), 4);
+        assert_eq!(g[1].name, "Ohne Kategorie");
     }
 
     #[test]

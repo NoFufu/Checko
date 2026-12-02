@@ -40,7 +40,7 @@ pub use notes::*;
 pub use parse::{parse_quick_add, ParsedTask, Token, TokenKind};
 pub use planned::{planned_groups, PlanGroup};
 pub use shopping::*;
-pub use spaces::{group_by_top, DEFAULT_SPACES};
+pub use spaces::{group_by_category, group_by_top, TopGroup, DEFAULT_SPACES};
 pub use tasks::*;
 pub use tech::{tech_recent, TechEntry, DEFAULT_ROOMS, WORK_SPACE};
 pub use timeline::{layout_overlaps, minutes, snap_time, week_days};
