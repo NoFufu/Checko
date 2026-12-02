@@ -228,11 +228,7 @@ pub fn TaskForm(
                             <span>"Kategorie"</span>
                             <select bind:value=area_sel>
                                 <option value="">"Keine"</option>
-                                {move || areas
-                                    .get()
-                                    .into_iter()
-                                    .map(|a| view! { <option value=a.clone()>{a.clone()}</option> })
-                                    .collect_view()}
+                                <CategoryOptions current=area_sel />
                             </select>
                         </label>
                         <div class="add-field">
@@ -313,11 +309,7 @@ pub fn TaskForm(
                     <span class="sr-only">"Kategorie"</span>
                     <select bind:value=area_sel aria-label="Kategorie">
                         <option value="">"Keine Kategorie"</option>
-                        {move || areas
-                            .get()
-                            .into_iter()
-                            .map(|a| view! { <option value=a.clone()>{a.clone()}</option> })
-                            .collect_view()}
+                        <CategoryOptions current=area_sel />
                     </select>
                 </label>
                 <label class="field">
@@ -329,5 +321,25 @@ pub fn TaskForm(
                 </button>
             </div>
         </form>
+    }
+}
+
+/// `<option>`s for a category select: only the current Bereich, Überkategorie
+/// first, subcategories indented below it.
+#[component]
+pub fn CategoryOptions(current: RwSignal<String>) -> impl IntoView {
+    let store = Store::get();
+    view! {
+        {move || {
+            let keep = current.get_untracked();
+            store
+                .category_choices(&keep)
+                .into_iter()
+                .map(|(name, child)| {
+                    let label = if child { format!("\u{a0}\u{a0}↳ {name}") } else { name.clone() };
+                    view! { <option value=name>{label}</option> }
+                })
+                .collect_view()
+        }}
     }
 }

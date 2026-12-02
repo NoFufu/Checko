@@ -305,7 +305,14 @@ fn DetailBody(task: Task) -> impl IntoView {
                         store.add_category(id, &new_cat.get_untracked());
                         new_cat.set(String::new());
                     }>
-                        <input list="checko-categories" placeholder="+ Neu" aria-label="Kategorie hinzufügen" bind:value=new_cat />
+                        <input list="checko-categories" placeholder="+ Neu" aria-label="Kategorie hinzufügen" bind:value=new_cat
+                            on:blur=move |_| {
+                                let v = new_cat.get_untracked();
+                                if !v.trim().is_empty() {
+                                    store.add_category(id, &v);
+                                    new_cat.set(String::new());
+                                }
+                            } />
                         <datalist id="checko-categories">
                             {move || store.areas().into_iter().map(|a| view! { <option value=a></option> }).collect_view()}
                         </datalist>
@@ -349,7 +356,14 @@ fn DetailBody(task: Task) -> impl IntoView {
                 new_step.set(String::new());
             }>
                 <Icon glyph=Glyph::Add size=16 />
-                <input placeholder="Schritt hinzufügen" aria-label="Schritt hinzufügen" bind:value=new_step />
+                <input placeholder="Schritt hinzufügen" aria-label="Schritt hinzufügen" bind:value=new_step
+                    on:blur=move |_| {
+                        let text = new_step.get_untracked();
+                        if !text.trim().is_empty() {
+                            store.edit(id, |t| t.add_step(&text, crate::time::now()));
+                            new_step.set(String::new());
+                        }
+                    } />
             </form>
         </section>
 
@@ -444,6 +458,7 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
     };
     let parse_time = |v: String| NaiveTime::parse_from_str(&v, "%H:%M").ok();
     let category = event.category.clone().unwrap_or_default();
+    let category_keep = category.clone();
     view! {
         <div class="drawer-head">
             <span class="event-mark" aria-hidden="true"><Icon glyph=Glyph::Calendar size=16 /></span>
@@ -515,7 +530,10 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
                 <select class="detail-select" prop:value=category
                     on:change=move |e| { let v = event_target_value(&e); store.edit_event(id, |ev| ev.category = Some(v).filter(|v| !v.is_empty())) }>
                     <option value="">"Keine"</option>
-                    {move || store.areas().into_iter().map(|a| view! { <option value=a.clone()>{a.clone()}</option> }).collect_view()}
+                    {move || store.category_choices(&category_keep).into_iter().map(|(a, child)| {
+                        let label = if child { format!("\u{a0}\u{a0}↳ {a}") } else { a.clone() };
+                        view! { <option value=a>{label}</option> }
+                    }).collect_view()}
                 </select>
             </label>
         </div>

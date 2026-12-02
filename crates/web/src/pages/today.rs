@@ -112,16 +112,6 @@ pub fn TodayPage() -> impl IntoView {
                             }
                         }}
                     </p>
-                    <div class="mt-4 flex flex-wrap gap-3">
-                        <a class="btn btn-primary btn-lg" href=format!("{}/aufgaben", crate::BASE)>
-                            <Icon glyph=Glyph::Add size=18 />
-                            "Aufgabe hinzufügen"
-                        </a>
-                        <a class="btn btn-outline btn-lg" href=format!("{}/notizen", crate::BASE)>
-                            <Icon glyph=Glyph::Notes size=18 />
-                            "Notiz schreiben"
-                        </a>
-                    </div>
                 </div>
                 <HeroUpcoming space=space />
             </section>
@@ -165,8 +155,7 @@ pub fn TodayPage() -> impl IntoView {
 
                 <aside class="dash-side">
                     <SectionHead icon=Glyph::Calendar title="Demnächst" />
-                    <UpcomingEvents />
-                    <DueSoon />
+                    <Soon />
                 </aside>
             </div>
 
@@ -337,63 +326,6 @@ fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
     }
 }
 
-/// Next events and dated tasks (14 days), max. 5.
-#[component]
-fn UpcomingEvents() -> impl IntoView {
-    let store = Store::get();
-    let items = move || {
-        let from = today();
-        store.events.with(|e| {
-            store.tasks.with(|t| {
-                checko_core::items_between(e, t, from, from + chrono::Duration::days(14))
-                    .into_iter()
-                    // today is already listed under "Termine heute"
-                    .filter(|i| !i.done && i.appointment && i.date > from)
-                    .take(5)
-                    .collect::<Vec<_>>()
-            })
-        })
-    };
-    view! {
-        <section class="panel list-panel">
-            <Show
-                when=move || !items().is_empty()
-                fallback=|| view! {
-                    <div class="list-empty">
-                        <span class="list-icon"><Icon glyph=Glyph::Clock size=18 /></span>
-                        <span>
-                            <span class="block font-semibold">"Keine weiteren Termine"</span>
-                            <span class="block text-sm text-muted">"Die nächsten 14 Tage sind frei."</span>
-                        </span>
-                    </div>
-                }
-            >
-                <ul class="upcoming">
-                    {move || items()
-                        .into_iter()
-                        .map(|i| {
-                            let when = crate::time::due_label(i.date, today());
-                            let time = i.start.map(|t| t.format(" · %H:%M").to_string()).unwrap_or_default();
-                            let color = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "var(--green)".to_string());
-                            view! {
-                                <li>
-                                    <a class="upcoming-item" href=format!("{}/kalender", crate::BASE) style=format!("--c:{color}")>
-                                        <span class="agenda-bar" aria-hidden="true"></span>
-                                        <span class="min-w-0">
-                                            <span class="block font-medium">{i.title.clone()}</span>
-                                            <span class="block text-sm text-muted">{when}{time}</span>
-                                        </span>
-                                    </a>
-                                </li>
-                            }
-                        })
-                        .collect_view()}
-                </ul>
-            </Show>
-        </section>
-    }
-}
-
 /// All achievements; reached ones in colour, others greyed out.
 #[component]
 fn AchievementGrid() -> impl IntoView {
@@ -445,59 +377,42 @@ fn SectionHead(icon: Glyph, title: &'static str) -> impl IntoView {
     }
 }
 
-/// "Coming up": the next appointment with a countdown and a 14-day strip
-/// that shows how many free days lie in between.
+/// "Als Nächstes": only the next appointment, one compact line.
 #[component]
 fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
     let store = Store::get();
-    const DAYS: i64 = 14;
-    let data = move || {
+    let next = move || {
         let from = today();
-        let to = from + chrono::Duration::days(DAYS - 1);
+        let now_t = crate::time::now_local_time();
+        let sp = space.get();
         store.events.with(|e| {
             store.tasks.with(|t| {
-                checko_core::items_between(e, t, from, to)
+                checko_core::items_between(e, t, from, from + chrono::Duration::days(14))
                     .into_iter()
                     .filter(|i| !i.done && i.appointment)
                     .filter(|i| {
-                        let sp = space.get();
                         store.profile.with(|p| {
                             p.category_space(i.category.as_deref())
                                 .eq_ignore_ascii_case(&sp)
                         })
                     })
-                    .collect::<Vec<_>>()
+                    .find(|i| i.date > from || i.start.is_none_or(|s| s >= now_t))
             })
         })
-    };
-    let next = move || {
-        let now_t = crate::time::now_local_time();
-        data()
-            .into_iter()
-            .find(|i| i.date > today() || i.start.is_none_or(|s| s >= now_t))
     };
     view! {
         <div class="upnext">
             {move || match next() {
                 Some(i) => {
-                    let days = (i.date - today()).num_days();
-                    let when = match days {
-                        0 => "Heute".to_string(),
-                        1 => "Morgen".to_string(),
-                        n => format!("in {n} Tagen"),
-                    };
                     let detail = format!(
                         "{}{}",
-                        crate::time::due_label(i.date, today()),
+                        crate::time::date_label(i.date, today()),
                         i.start.map(|t| t.format(" · %H:%M Uhr").to_string()).unwrap_or_default()
                     );
-                    let color = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "#16a34a".to_string());
+                    let color = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "var(--green)".to_string());
                     let (kind, id, date) = (i.kind, i.id, i.date);
                     view! {
-                        <div class="upnext-head">
-                            <span class="upnext-kicker">"Als Nächstes"</span>
-                            <span class="upnext-when" style=format!("--c:{color}")>{when}</span>
-                        </div>
+                        <span class="upnext-kicker">"Als Nächstes"</span>
                         <div class="upnext-main">
                             <button
                                 type="button"
@@ -512,115 +427,142 @@ fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
                                     <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                                 </svg>
                             </button>
-                            <div>
+                            <div class="min-w-0">
                                 <p class="upnext-title">{i.title.clone()}</p>
-                                <p class="upnext-detail">{detail}</p>
+                                <p class="upnext-detail"><span class="dot" style=format!("background:{color}")></span>{detail}</p>
                             </div>
                         </div>
                     }
                         .into_any()
                 }
                 None => view! {
-                    <div class="upnext-head"><span class="upnext-kicker">"Als Nächstes"</span></div>
-                    <p class="upnext-title">"Die nächsten 14 Tage sind frei"</p>
-                    <p class="upnext-detail">"Zeit für dich – oder trag etwas im Kalender ein."</p>
+                    <span class="upnext-kicker">"Als Nächstes"</span>
+                    <p class="upnext-detail">"Die nächsten 14 Tage sind frei."</p>
                 }
                     .into_any(),
-            }}
-            <a class="upnext-strip" href=format!("{}/kalender", crate::BASE) aria-label="Zum Kalender">
-                {move || {
-                    let items = data();
-                    let next_date = next().map(|i| i.date);
-                    (0..DAYS)
-                        .map(|k| {
-                            let d = today() + chrono::Duration::days(k);
-                            let day_items: Vec<_> = items.iter().filter(|i| i.date == d).collect();
-                            let busy = !day_items.is_empty();
-                            let tip = day_items.iter().map(|i| i.title.clone()).collect::<Vec<_>>().join(", ");
-                            // free days between today and the next appointment
-                            let gap = next_date.is_some_and(|n| d > today() && d < n);
-                            let dots = day_items
-                                .iter()
-                                .take(3)
-                                .map(|i| {
-                                    let c = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "#16a34a".to_string());
-                                    view! { <span class="strip-dot" style=format!("background:{c}")></span> }
-                                })
-                                .collect_view();
-                            let wd = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][chrono::Datelike::weekday(&d).num_days_from_monday() as usize];
-                            view! {
-                                <span
-                                    class="strip-day"
-                                    class:today={ k == 0 }
-                                    class:busy=busy
-                                    class:gap=gap
-                                    class:next={ next_date == Some(d) }
-                                    title=tip
-                                >
-                                    <span class="strip-wd">{wd}</span>
-                                    <span class="strip-num">{chrono::Datelike::day(&d)}</span>
-                                    <span class="strip-dots">{dots}</span>
-                                </span>
-                            }
-                        })
-                        .collect_view()
-                }}
-            </a>
-            {move || {
-                let free = next().map(|i| (i.date - today()).num_days() - 1).unwrap_or(0);
-                (free > 0).then(|| view! { <p class="upnext-gap">{format!("{free} {} frei bis dahin", if free == 1 { "Tag" } else { "Tage" })}</p> })
             }}
         </div>
     }
 }
 
-/// Tasks due in the next days that are not on the list yet: one tap puts them on "Heute".
+/// (date, time, title, colour, kind, id, is a to-do)
+type SoonRow = (
+    chrono::NaiveDate,
+    Option<chrono::NaiveTime>,
+    String,
+    String,
+    checko_core::ItemKind,
+    uuid::Uuid,
+    bool,
+);
+
+/// One list for everything that comes up: appointments of the next 14 days
+/// and tasks due soon (those get a "+" to put them on Heute). Always with
+/// the real date.
 #[component]
-fn DueSoon() -> impl IntoView {
+fn Soon() -> impl IntoView {
     let store = Store::get();
-    let items = move || {
-        store.tasks.with(|ts| {
-            checko_core::my_day_suggestions(ts, today())
-                .into_iter()
-                .filter(|(s, _)| *s == checko_core::Suggestion::DueSoon)
-                .map(|(_, t)| t.clone())
-                .take(5)
-                .collect::<Vec<_>>()
-        })
+    // (date, time, title, color, kind, id, is_todo)
+    let rows = move || {
+        let from = today();
+        let mut v: Vec<SoonRow> = Vec::new();
+        store.events.with(|e| {
+            store.tasks.with(|t| {
+                for i in checko_core::items_between(e, t, from, from + chrono::Duration::days(14)) {
+                    if i.done
+                        || !i.appointment
+                        || i.date <= from
+                        || !store.category_in_space(i.category.as_deref())
+                    {
+                        continue;
+                    }
+                    let c = i
+                        .category
+                        .as_deref()
+                        .map(crate::ui::area_color)
+                        .unwrap_or_else(|| "var(--green)".to_string());
+                    v.push((i.date, i.start, i.title.clone(), c, i.kind, i.id, false));
+                }
+                for (s, task) in checko_core::my_day_suggestions(t, from) {
+                    if s != checko_core::Suggestion::DueSoon
+                        || task.is_appointment()
+                        || !store.in_space(task)
+                    {
+                        continue;
+                    }
+                    let Some(d) = task.due else { continue };
+                    let c = task
+                        .area
+                        .as_deref()
+                        .map(crate::ui::area_color)
+                        .unwrap_or_else(|| "var(--green)".to_string());
+                    v.push((
+                        d,
+                        None,
+                        task.title.clone(),
+                        c,
+                        checko_core::ItemKind::Task,
+                        task.meta.id,
+                        true,
+                    ));
+                }
+            })
+        });
+        v.sort_by_key(|r| (r.0, r.1));
+        v.truncate(8);
+        v
     };
     view! {
-        <Show when=move || !items().is_empty()>
-            <SectionHead icon=Glyph::Tasks title="Bald fällig" />
-            <section class="panel list-panel">
+        <section class="panel list-panel">
+            <Show
+                when=move || !rows().is_empty()
+                fallback=|| view! {
+                    <div class="list-empty">
+                        <span class="list-icon"><Icon glyph=Glyph::Clock size=18 /></span>
+                        <span>
+                            <span class="block font-semibold">"Nichts in den nächsten Tagen"</span>
+                            <span class="block text-sm text-muted">"Alles frei."</span>
+                        </span>
+                    </div>
+                }
+            >
                 <ul class="suggest-list">
-                    <For
-                        each=items
-                        key=|t| (t.meta.id, t.meta.updated_at)
-                        children=move |t| {
-                            let id = t.meta.id;
-                            let title = t.title.clone();
-                            let when = t.due.map(|d| crate::time::due_label(d, today())).unwrap_or_default();
+                    {move || rows()
+                        .into_iter()
+                        .map(|(date, time, title, color, kind, id, todo)| {
+                            let when = format!(
+                                "{}{}",
+                                crate::time::date_label(date, today()),
+                                time.map(|t| t.format(" · %H:%M").to_string()).unwrap_or_default()
+                            );
+                            let label = title.clone();
                             view! {
                                 <li class="suggest-row">
-                                    <button type="button" class="suggest-title" on:click=move |_| store.detail.set(Some(id))>
-                                        <span>{t.title.clone()}</span>
+                                    <button type="button" class="suggest-title" on:click=move |_| match kind {
+                                        checko_core::ItemKind::Event => store.event_detail.set(Some(id)),
+                                        checko_core::ItemKind::Task => store.detail.set(Some(id)),
+                                    }>
+                                        <span class="dot" style=format!("background:{color}") aria-hidden="true"></span>
+                                        <span class="suggest-main">{title}</span>
                                         <span class="suggest-why">{when}</span>
                                     </button>
-                                    <button
-                                        type="button"
-                                        class="btn-icon"
-                                        aria-label=format!("„{title}“ zu Heute hinzufügen")
-                                        title="Zu Heute hinzufügen"
-                                        on:click=move |_| store.toggle_my_day(id)
-                                    >
-                                        <Icon glyph=Glyph::Add size=18 />
-                                    </button>
+                                    {todo.then(|| view! {
+                                        <button
+                                            type="button"
+                                            class="btn-icon"
+                                            aria-label=format!("„{label}“ zu Heute hinzufügen")
+                                            title="Zu Heute hinzufügen"
+                                            on:click=move |_| store.toggle_my_day(id)
+                                        >
+                                            <Icon glyph=Glyph::Add size=18 />
+                                        </button>
+                                    })}
                                 </li>
                             }
-                        }
-                    />
+                        })
+                        .collect_view()}
                 </ul>
-            </section>
-        </Show>
+            </Show>
+        </section>
     }
 }
