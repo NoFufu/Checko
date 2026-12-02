@@ -24,6 +24,7 @@
     <link data-trunk rel="css" href="style/output.css" />
     <link data-trunk rel="copy-dir" href="../../assets" />
     <link data-trunk rel="rust" data-wasm-opt="z" />
+      <script>addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.checkoInstall = e; });</script>
       <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
   </head>
   <body></body>

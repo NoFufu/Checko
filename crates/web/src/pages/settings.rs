@@ -1,4 +1,5 @@
 use leptos::prelude::*;
+use wasm_bindgen::JsCast;
 
 use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
@@ -48,6 +49,8 @@ pub fn SettingsPage() -> impl IntoView {
                     <p class="text-muted">"Konto, Sync, Kategorien, Fokus-Modus und Darstellung."</p>
                 </div>
             </div>
+
+            <InstallApp />
 
             <NotifySetup />
 
@@ -162,6 +165,75 @@ pub fn SettingsPage() -> impl IntoView {
                 <WidgetSetup />
             </Show>
         </div>
+    }
+}
+
+/// "Install as a program": button where the browser offers it, steps otherwise.
+#[component]
+fn InstallApp() -> impl IntoView {
+    let win = web_sys::window();
+    let standalone = win
+        .as_ref()
+        .and_then(|w| w.match_media("(display-mode: standalone)").ok().flatten())
+        .is_some_and(|m| m.matches());
+    let ua = win
+        .as_ref()
+        .and_then(|w| w.navigator().user_agent().ok())
+        .unwrap_or_default();
+    let ios = ua.contains("iPhone") || ua.contains("iPad");
+    // Chrome / Edge keep the install offer in `window.checkoInstall` (see index.html)
+    let offer = move || {
+        web_sys::window()
+            .and_then(|w| js_sys::Reflect::get(&w, &"checkoInstall".into()).ok())
+            .filter(|v| !v.is_undefined() && !v.is_null())
+    };
+    let installed = RwSignal::new(false);
+    let install = move |_| {
+        if let Some(e) = offer() {
+            if let Ok(f) = js_sys::Reflect::get(&e, &"prompt".into()) {
+                if let Ok(f) = f.dyn_into::<js_sys::Function>() {
+                    let _ = f.call0(&e);
+                    installed.set(true);
+                }
+            }
+        }
+    };
+    view! {
+        <section class="panel settings-section">
+            <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Als Programm installieren"</h2>
+            {if standalone {
+                view! { <p class="text-sm">"Checko läuft schon als eigenes Programm ✓"</p> }.into_any()
+            } else if ios {
+                view! {
+                    <p class="text-sm text-muted">
+                        "iPhone: in Safari unten auf "<b>"Teilen"</b>" tippen, dann "<b>"Zum Home-Bildschirm"</b>". "
+                        "Checko öffnet sich danach wie eine App, ohne Adressleiste."
+                    </p>
+                }.into_any()
+            } else {
+                view! {
+                    <p class="text-sm text-muted">
+                        "Am PC (Edge oder Chrome) bekommt Checko ein eigenes Fenster, ein Symbol in der Taskleiste und startet auf Wunsch mit Windows. "
+                        "Es braucht keine Installation von Dateien und aktualisiert sich selbst."
+                    </p>
+                    <Show
+                        when=move || offer().is_some()
+                        fallback=|| view! {
+                            <p class="text-sm text-muted">
+                                "Kein Knopf hier? Dann in der Adressleiste rechts auf das Installieren-Symbol klicken oder im Browser-Menü "<b>"Checko installieren"</b>" wählen. "
+                                "Ist Checko schon installiert, öffnest du es über das Startmenü."
+                            </p>
+                        }
+                    >
+                        <div>
+                            <button type="button" class="btn btn-primary" on:click=install disabled=move || installed.get()>
+                                {move || if installed.get() { "Fenster bestätigen …" } else { "Checko installieren" }}
+                            </button>
+                        </div>
+                    </Show>
+                }.into_any()
+            }}
+        </section>
     }
 }
 
