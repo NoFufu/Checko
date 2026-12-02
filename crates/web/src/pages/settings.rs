@@ -500,6 +500,11 @@ fn NotifySetup() -> impl IntoView {
                 </Show>
             </div>
             {move || msg.get().map(|m| view! { <p class="text-sm mt-2 notify-msg">{m}</p> })}
+            <p class="text-sm text-muted mt-2">
+                "Kommt der Test am Arbeits-PC nicht an, sperrt vermutlich die Firma den Push-Dienst des Browsers. "
+                "Dann gilt: Ist Checko offen, erscheinen Erinnerungen wie gewohnt, und was zwischendurch fällig wurde (bis 12 Stunden), "
+                "zeigt Checko beim nächsten Öffnen als Karte. Die Erinnerungen stehen außerdem im Outlook-Abo (siehe „In Outlook anzeigen“)."
+            </p>
         </section>
     }
 }

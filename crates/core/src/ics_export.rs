@@ -73,6 +73,8 @@ struct Entry<'a> {
     notes: &'a str,
     category: Option<&'a str>,
     recurrence: Option<Recurrence>,
+    /// Minutes before the start (all-day: before 09:00), see `all_reminds`.
+    reminds: Vec<u32>,
     updated: DateTime<Utc>,
 }
 
@@ -121,6 +123,19 @@ fn write_entry(e: &Entry, stamp: DateTime<Utc>, out: &mut String) {
     if let Some(c) = e.category {
         lines(out, format!("CATEGORIES:{}", escape(c)));
     }
+    for m in &e.reminds {
+        // all-day entries: the reminder fires at 09:00 minus the offset
+        let offset = if e.start.is_some() {
+            -(*m as i64)
+        } else {
+            9 * 60 - *m as i64
+        };
+        let sign = if offset < 0 { "-" } else { "" };
+        out.push_str("BEGIN:VALARM\r\nACTION:DISPLAY\r\n");
+        lines(out, format!("DESCRIPTION:{}", escape(e.title)));
+        lines(out, format!("TRIGGER:{sign}PT{}M", offset.abs()));
+        out.push_str("END:VALARM\r\n");
+    }
     out.push_str("END:VEVENT\r\n");
 }
 
@@ -147,6 +162,7 @@ X-PUBLISHED-TTL:PT1H\r\n",
                 notes: &e.notes,
                 category: e.category.as_deref(),
                 recurrence: e.recurrence,
+                reminds: crate::all_reminds(e.remind, &e.remind_more),
                 updated: e.meta.updated_at,
             },
             stamp,
@@ -168,6 +184,7 @@ X-PUBLISHED-TTL:PT1H\r\n",
                 notes: &t.notes,
                 category: t.area.as_deref(),
                 recurrence: t.recurrence,
+                reminds: crate::all_reminds(t.remind, &t.remind_more),
                 updated: t.meta.updated_at,
             },
             stamp,
@@ -215,6 +232,26 @@ mod tests {
         assert!(ics.contains("DTEND;TZID=Europe/Berlin:20261201T100000"));
         assert!(!ics.contains("Milch"));
         assert_eq!(ics.matches("BEGIN:VEVENT").count(), 3);
+    }
+
+    #[test]
+    fn reminders_become_alarms() {
+        let now = Utc::now();
+        let mut e = Event::new("Zahnarzt", d(2026, 12, 3), now);
+        e.start = Some(t(14, 0));
+        e.remind = Some(15);
+        e.remind_more = vec![60];
+        let mut allday = Event::new("Geburtstag", d(2026, 12, 24), now);
+        allday.remind = Some(0);
+        let mut early = Event::new("Frühtermin", d(2026, 12, 25), now);
+        early.remind = Some(600);
+        let ics = write_ics(&[e, allday, early], &[], now);
+        assert!(ics.contains("TRIGGER:-PT15M"));
+        assert!(ics.contains("TRIGGER:-PT60M"));
+        // all-day: at 09:00 = 540 minutes after midnight; 10 h before = day before
+        assert!(ics.contains("TRIGGER:PT540M"));
+        assert!(ics.contains("TRIGGER:-PT60M\r\nEND:VALARM"));
+        assert_eq!(ics.matches("BEGIN:VALARM").count(), 4);
     }
 
     #[test]
