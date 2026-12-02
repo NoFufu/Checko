@@ -73,6 +73,15 @@ struct TokenResponse {
     username: String,
 }
 
+/// One saved copy of all data on the server.
+#[derive(Deserialize, Clone, PartialEq)]
+pub struct ServerBackup {
+    pub id: i64,
+    pub kind: String,
+    pub created_at: DateTime<Utc>,
+    pub count: i64,
+}
+
 #[derive(Deserialize)]
 struct ErrorResponse {
     error: String,
@@ -230,6 +239,47 @@ impl Sync {
         }
         let f: FeedResponse = resp.json().await.map_err(|e| e.to_string())?;
         Ok(format!("{server}/api/feed/{}.ics", f.token))
+    }
+
+    /// Call a backup endpoint on the server (`GET` list, `POST` create/restore).
+    async fn backup_call(
+        &self,
+        post: bool,
+        path: &str,
+    ) -> Result<gloo_net::http::Response, String> {
+        let cfg = self.config.get_untracked();
+        let token = cfg.token.clone().ok_or("Nicht angemeldet")?;
+        let url = format!("{}/api/backups{path}", base(&cfg.server));
+        let req = if post {
+            Request::post(&url)
+        } else {
+            Request::get(&url)
+        };
+        let resp = req
+            .header("Authorization", &format!("Bearer {token}"))
+            .send()
+            .await
+            .map_err(|_| "Server nicht erreichbar – gleich noch einmal versuchen.".to_string())?;
+        if resp.ok() {
+            Ok(resp)
+        } else {
+            Err(error_text(resp).await)
+        }
+    }
+
+    pub async fn backups(&self) -> Result<Vec<ServerBackup>, String> {
+        let resp = self.backup_call(false, "").await?;
+        resp.json().await.map_err(|e| e.to_string())
+    }
+
+    pub async fn backup_now(&self) -> Result<(), String> {
+        self.backup_call(true, "").await.map(|_| ())
+    }
+
+    pub async fn restore_backup(&self, id: i64) -> Result<(), String> {
+        self.backup_call(true, &format!("/{id}/restore"))
+            .await
+            .map(|_| ())
     }
 
     pub fn signed_in(&self) -> bool {
