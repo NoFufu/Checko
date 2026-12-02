@@ -63,6 +63,7 @@ fn App() -> impl IntoView {
                 <main class="app-main">
                     <components::topbar::MobileHeader />
                     <components::topbar::SyncBanner />
+                    <components::status_banner::StatusBanner />
                     <Routes fallback=|| view! { <p class="p-8">"Seite nicht gefunden."</p> }>
                         <Route path=path!("/") view=TodayPage />
                         <Route path=path!("/aufgaben") view=TasksPage />

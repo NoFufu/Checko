@@ -19,6 +19,7 @@ pub mod sortable;
 pub mod space_switch;
 #[allow(dead_code)]
 pub mod spotlight_card;
+pub mod status_banner;
 pub mod task_detail;
 pub mod task_form;
 pub mod task_item;
