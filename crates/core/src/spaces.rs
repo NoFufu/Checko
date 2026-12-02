@@ -150,7 +150,11 @@ pub fn group_by_category<'a>(
 ) -> Vec<TopGroup<'a>> {
     let mut out: Vec<TopGroup> = tops
         .iter()
-        .map(|t| TopGroup { name: t.clone(), direct: Vec::new(), subs: Vec::new() })
+        .map(|t| TopGroup {
+            name: t.clone(),
+            direct: Vec::new(),
+            subs: Vec::new(),
+        })
         .collect();
     let mut rest = Vec::new();
     for t in tasks {
@@ -162,7 +166,11 @@ pub fn group_by_category<'a>(
         let at = match out.iter().position(|g| same(&g.name, &top)) {
             Some(i) => i,
             None => {
-                out.push(TopGroup { name: top.clone(), direct: Vec::new(), subs: Vec::new() });
+                out.push(TopGroup {
+                    name: top.clone(),
+                    direct: Vec::new(),
+                    subs: Vec::new(),
+                });
                 out.len() - 1
             }
         };
@@ -178,11 +186,18 @@ pub fn group_by_category<'a>(
     out.retain(|g| g.count() > 0);
     for g in &mut out {
         g.subs.sort_by_key(|(n, _)| {
-            categories.iter().position(|c| same(c, n)).unwrap_or(usize::MAX)
+            categories
+                .iter()
+                .position(|c| same(c, n))
+                .unwrap_or(usize::MAX)
         });
     }
     if !rest.is_empty() {
-        out.push(TopGroup { name: "Ohne Kategorie".to_string(), direct: rest, subs: Vec::new() });
+        out.push(TopGroup {
+            name: "Ohne Kategorie".to_string(),
+            direct: rest,
+            subs: Vec::new(),
+        });
     }
     out
 }
@@ -263,7 +278,11 @@ mod tests {
         assert_eq!(g.len(), 2);
         assert_eq!(g[0].name, "Arbeit");
         assert_eq!(g[0].direct.len(), 1);
-        let subs: Vec<_> = g[0].subs.iter().map(|(n, v)| (n.as_str(), v.len())).collect();
+        let subs: Vec<_> = g[0]
+            .subs
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.len()))
+            .collect();
         assert_eq!(subs, vec![("IHK", 2), ("Zugänge", 1)]);
         assert_eq!(g[0].count(), 4);
         assert_eq!(g[1].name, "Ohne Kategorie");

@@ -1,6 +1,6 @@
 use checko_core::{
-    done_tasks, group_by_category, open_appointments, open_tasks, open_todos, planned_groups, trashed_tasks,
-    PlanGroup, Task,
+    done_tasks, group_by_category, open_appointments, open_tasks, open_todos, planned_groups,
+    trashed_tasks, PlanGroup, Task,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
@@ -283,11 +283,7 @@ type SubGroups = Vec<(String, Vec<Task>)>;
 /// Tasks ordered like the sidebar: Überkategorie, inside it first the tasks
 /// without subcategory, then one group per subcategory.
 #[component]
-fn Grouped(
-    items: Signal<Vec<Task>>,
-    sortable: bool,
-    empty: &'static str,
-) -> impl IntoView {
+fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> impl IntoView {
     let store = expect_context::<Store>();
     let groups = move || {
         let tops = store.space_tops();
