@@ -1,11 +1,13 @@
 use checko_core::{
-    items_between, month_grid, parse_quick_add, shift_month, CalendarItem, Event, ItemKind,
+    items_between, month_grid, parse_quick_add, shift_month, week_days, CalendarItem, Event,
+    ItemKind,
 };
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime};
 use leptos::prelude::*;
 use uuid::Uuid;
 use wasm_bindgen::JsCast;
 
+use super::calendar_time::TimeGrid;
 use crate::components::{
     icon::{Glyph, Icon},
     task_detail::repeat_from,
@@ -29,7 +31,7 @@ const MONTHS: [&str; 12] = [
     "November",
     "Dezember",
 ];
-const WEEKDAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+pub(super) const WEEKDAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const WEEKDAYS_LONG: [&str; 7] = [
     "Montag",
     "Dienstag",
@@ -41,7 +43,7 @@ const WEEKDAYS_LONG: [&str; 7] = [
 ];
 const DRAG: &str = "application/x-checko-calendar";
 
-fn day_title(d: NaiveDate) -> String {
+pub(super) fn day_title(d: NaiveDate) -> String {
     format!(
         "{}, {}. {}",
         WEEKDAYS_LONG[d.weekday().num_days_from_monday() as usize],
@@ -50,7 +52,7 @@ fn day_title(d: NaiveDate) -> String {
     )
 }
 
-fn time_range(i: &CalendarItem) -> Option<String> {
+pub(super) fn time_range(i: &CalendarItem) -> Option<String> {
     let s = i.start?.format("%H:%M").to_string();
     Some(match i.end {
         Some(e) => format!("{s}–{}", e.format("%H:%M")),
@@ -76,6 +78,8 @@ fn parse_drag(s: &str) -> Option<(ItemKind, Uuid)> {
 #[derive(Clone, Copy, PartialEq)]
 enum View {
     Month,
+    Week,
+    Day,
     Agenda,
 }
 
@@ -115,6 +119,55 @@ pub fn CalendarPage() -> impl IntoView {
             })
         })
     };
+    // days shown in the week / day view (the selected day sets the week)
+    let shown_days = Signal::derive(move || match view_mode.get() {
+        View::Day => vec![selected.get()],
+        _ => week_days(selected.get()),
+    });
+    let unit = move || match view_mode.get() {
+        View::Week => "Woche",
+        View::Day => "Tag",
+        _ => "Monat",
+    };
+    let set_view = move |v: View| {
+        view_mode.set(v);
+        // week / day follow the day picked before
+        if matches!(v, View::Week | View::Day) {
+            month.set(shift_month(selected.get_untracked(), 0));
+        }
+    };
+    let step = move |dir: i32| match view_mode.get_untracked() {
+        View::Week | View::Day => {
+            let days = if view_mode.get_untracked() == View::Week {
+                7
+            } else {
+                1
+            };
+            let d = selected.get_untracked() + Duration::days(days * dir as i64);
+            selected.set(d);
+            month.set(shift_month(d, 0));
+        }
+        _ => month.update(|m| *m = shift_month(*m, dir)),
+    };
+    let title = move || match view_mode.get() {
+        View::Week => {
+            let w = week_days(selected.get());
+            format!(
+                "{}.{}. – {}.{}.{} · KW {}",
+                w[0].day(),
+                w[0].month(),
+                w[6].day(),
+                w[6].month(),
+                w[6].year(),
+                w[0].iso_week().week()
+            )
+        }
+        View::Day => format!("{} {}", day_title(selected.get()), selected.get().year()),
+        _ => {
+            let m = month.get();
+            format!("{} {}", MONTHS[m.month0() as usize], m.year())
+        }
+    };
     let grid = move || {
         let m = month.get();
         month_grid(m.year(), m.month())
@@ -126,20 +179,21 @@ pub fn CalendarPage() -> impl IntoView {
             <div class="page-head">
                 <div>
                     <h1 class="page-h1">
-                        {move || { let m = month.get(); format!("{} {}", MONTHS[m.month0() as usize], m.year()) }}
+                        {title}
                     </h1>
                     <p class="text-muted">"Termine und fällige Aufgaben. Einträge lassen sich auf einen anderen Tag ziehen."</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="segmented" role="tablist" aria-label="Ansicht">
-                        <button type="button" role="tab" aria-selected=move || (view_mode.get() == View::Month).to_string() class="segment" class:active=move || view_mode.get() == View::Month on:click=move |_| view_mode.set(View::Month)>"Monat"</button>
-                        <button type="button" role="tab" aria-selected=move || (view_mode.get() == View::Agenda).to_string() class="segment" class:active=move || view_mode.get() == View::Agenda on:click=move |_| view_mode.set(View::Agenda)>"Agenda"</button>
+                        {[(View::Month, "Monat"), (View::Week, "Woche"), (View::Day, "Tag"), (View::Agenda, "Agenda")].into_iter().map(|(v, label)| view! {
+                            <button type="button" role="tab" aria-selected=move || (view_mode.get() == v).to_string() class="segment" class:active=move || view_mode.get() == v on:click=move |_| set_view(v)>{label}</button>
+                        }).collect_view()}
                     </div>
-                    <button type="button" class="btn-icon" aria-label="Vorheriger Monat" on:click=move |_| month.update(|m| *m = shift_month(*m, -1))>
+                    <button type="button" class="btn-icon" aria-label=move || format!("Vorheriger {}", unit()) on:click=move |_| step(-1)>
                         <Icon glyph=Glyph::ChevronLeft size=18 />
                     </button>
                     <button type="button" class="btn btn-outline" on:click=move |_| { month.set(shift_month(today(), 0)); selected.set(today()); }>"Heute"</button>
-                    <button type="button" class="btn-icon" aria-label="Nächster Monat" on:click=move |_| month.update(|m| *m = shift_month(*m, 1))>
+                    <button type="button" class="btn-icon" aria-label=move || format!("Nächster {}", unit()) on:click=move |_| step(1)>
                         <Icon glyph=Glyph::ChevronRight size=18 />
                     </button>
                 </div>
@@ -152,7 +206,10 @@ pub fn CalendarPage() -> impl IntoView {
                 })}
                 <Show
                     when=move || view_mode.get() == View::Month
-                    fallback=move || view! { <Agenda selected=selected /> }
+                    fallback=move || match view_mode.get() {
+                        View::Agenda => view! { <Agenda selected=selected /> }.into_any(),
+                        _ => view! { <TimeGrid days=shown_days selected=selected on_pick_day=Callback::new(move |d| { selected.set(d); month.set(shift_month(d, 0)); }) /> }.into_any(),
+                    }
                 >
                     <section class="panel cal-month" aria-label="Monatsansicht">
                         <div class="cal-weekdays">
@@ -366,7 +423,7 @@ fn DayCell(
 }
 
 #[component]
-fn ItemChip(item: CalendarItem) -> impl IntoView {
+pub(super) fn ItemChip(item: CalendarItem) -> impl IntoView {
     let data = drag_data(&item);
     let color = item
         .category

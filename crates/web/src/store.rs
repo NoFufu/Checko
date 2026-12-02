@@ -116,6 +116,8 @@ pub struct Store {
     pub quick_add_open: RwSignal<bool>,
     /// Day pre-selected in the add dialog (double-click in the calendar).
     pub quick_add_date: RwSignal<Option<NaiveDate>>,
+    /// Time pre-selected in the add dialog (click in the week / day view).
+    pub quick_add_time: RwSignal<Option<NaiveTime>>,
     /// Last day when several days were picked in the calendar (daily series).
     pub quick_add_until: RwSignal<Option<NaiveDate>>,
     /// Task shown in the detail panel.
@@ -142,6 +144,7 @@ impl Store {
             toast: RwSignal::new(None),
             quick_add_open: RwSignal::new(false),
             quick_add_date: RwSignal::new(None),
+            quick_add_time: RwSignal::new(None),
             quick_add_until: RwSignal::new(None),
             detail: RwSignal::new(None),
             event_detail: RwSignal::new(None),
@@ -718,6 +721,34 @@ impl Store {
                 });
                 self.set_due(id, Some(day), time);
             }
+        }
+    }
+
+    /// Move a calendar item to a day and a start time (week / day view).
+    /// Events keep their length.
+    pub fn move_to_slot(
+        &self,
+        kind: checko_core::ItemKind,
+        id: Uuid,
+        day: NaiveDate,
+        time: NaiveTime,
+    ) {
+        match kind {
+            checko_core::ItemKind::Event => self.edit_event(id, |e| {
+                if let (Some(s), Some(end)) = (e.start, e.end) {
+                    let len = end.signed_duration_since(s);
+                    let new_end = time + len;
+                    // an end past midnight would wrap around: cut it at 23:59
+                    e.end = Some(if new_end > time {
+                        new_end
+                    } else {
+                        NaiveTime::from_hms_opt(23, 59, 0).unwrap_or(time)
+                    });
+                }
+                e.date = day;
+                e.start = Some(time);
+            }),
+            checko_core::ItemKind::Task => self.set_due(id, Some(day), Some(time)),
         }
     }
 
