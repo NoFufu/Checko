@@ -1,11 +1,12 @@
 use leptos::prelude::*;
 
+use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
     icon::{Glyph, Icon},
     topbar::Topbar,
 };
 use crate::store::Store;
-use crate::sync::{Sync, SyncStatus};
+use crate::sync::{ServerBackup, Sync, SyncStatus};
 
 #[component]
 pub fn SettingsPage() -> impl IntoView {
@@ -150,6 +151,10 @@ pub fn SettingsPage() -> impl IntoView {
             </section>
 
             <Show when=signed_in>
+                <ServerBackups />
+            </Show>
+
+            <Show when=signed_in>
                 <OutlookFeed />
             </Show>
 
@@ -157,6 +162,107 @@ pub fn SettingsPage() -> impl IntoView {
                 <WidgetSetup />
             </Show>
         </div>
+    }
+}
+
+/// Backups kept on the server: one per day (14 days) plus manual ones.
+#[component]
+fn ServerBackups() -> impl IntoView {
+    let store = Store::get();
+    let sync = Sync::get();
+    let list = RwSignal::new(Vec::<ServerBackup>::new());
+    let msg = RwSignal::new(None::<String>);
+    let busy = RwSignal::new(false);
+    let pending = RwSignal::new(None::<ServerBackup>);
+    let confirm_open = RwSignal::new(false);
+    let load = move || {
+        leptos::task::spawn_local(async move {
+            match sync.backups().await {
+                Ok(l) => list.set(l),
+                Err(e) => msg.set(Some(e)),
+            }
+        });
+    };
+    load();
+    let now_backup = move |_| {
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            msg.set(Some(match sync.backup_now().await {
+                Ok(()) => "Sicherung erstellt ✓".to_string(),
+                Err(e) => e,
+            }));
+            busy.set(false);
+            load();
+        });
+    };
+    let restore = Callback::new(move |_: ()| {
+        confirm_open.set(false);
+        let Some(b) = pending.get_untracked() else {
+            return;
+        };
+        busy.set(true);
+        leptos::task::spawn_local(async move {
+            match sync.restore_backup(b.id).await {
+                Ok(()) => {
+                    msg.set(Some(
+                        "Wiederhergestellt ✓ – Checko holt die Daten jetzt.".into(),
+                    ));
+                    sync.run(store);
+                }
+                Err(e) => msg.set(Some(e)),
+            }
+            busy.set(false);
+            load();
+        });
+    });
+    let label = |b: &ServerBackup| {
+        let kind = match b.kind.as_str() {
+            "auto" => "Automatisch",
+            "manual" => "Von Hand",
+            _ => "Vor Wiederherstellung",
+        };
+        let when = crate::time::local_label(b.created_at);
+        format!("{kind} · {when} · {} Einträge", b.count)
+    };
+    view! {
+        <section class="panel settings-section">
+            <h2 class="section-head"><Icon glyph=Glyph::Undo size=18 />"Sicherungen auf dem Server"</h2>
+            <p class="text-sm text-muted">
+                "Der Server speichert täglich automatisch eine Kopie aller Daten und hebt sie 14 Tage auf. "
+                "So kommst du zurück, falls etwas versehentlich gelöscht wurde."
+            </p>
+            <div>
+                <button type="button" class="btn btn-outline" disabled=move || busy.get() on:click=now_backup>"Jetzt sichern"</button>
+            </div>
+            <ul class="backup-list">
+                <For each=move || list.get() key=|b| b.id let:b>
+                    {
+                        let text = label(&b);
+                        let item = b.clone();
+                        view! {
+                            <li class="backup-row">
+                                <span>{text}</span>
+                                <button type="button" class="btn btn-outline btn-sm" disabled=move || busy.get()
+                                    on:click=move |_| { pending.set(Some(item.clone())); confirm_open.set(true); }>
+                                    "Wiederherstellen"
+                                </button>
+                            </li>
+                        }
+                    }
+                </For>
+            </ul>
+            <Show when=move || list.with(|l| l.is_empty())>
+                <p class="text-sm text-muted">"Noch keine Sicherung – die erste entsteht automatisch innerhalb einer Stunde."</p>
+            </Show>
+            {move || msg.get().map(|m| view! { <p class="text-sm mt-2" role="status">{m}</p> })}
+            <AlertDialog
+                open=confirm_open
+                title="Sicherung wiederherstellen?"
+                description="Alles aus dieser Sicherung kommt zurück, auch bereits Gelöschtes. Neuere Einträge bleiben erhalten. Vorher legt der Server noch eine Sicherung vom jetzigen Stand an."
+                confirm_label="Wiederherstellen"
+                on_confirm=restore
+            />
+        </section>
     }
 }
 
@@ -394,6 +500,11 @@ fn NotifySetup() -> impl IntoView {
                 </Show>
             </div>
             {move || msg.get().map(|m| view! { <p class="text-sm mt-2 notify-msg">{m}</p> })}
+            <p class="text-sm text-muted mt-2">
+                "Kommt der Test am Arbeits-PC nicht an, sperrt vermutlich die Firma den Push-Dienst des Browsers. "
+                "Dann gilt: Ist Checko offen, erscheinen Erinnerungen wie gewohnt, und was zwischendurch fällig wurde (bis 12 Stunden), "
+                "zeigt Checko beim nächsten Öffnen als Karte. Die Erinnerungen stehen außerdem im Outlook-Abo (siehe „In Outlook anzeigen“)."
+            </p>
         </section>
     }
 }

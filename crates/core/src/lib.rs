@@ -19,6 +19,7 @@ pub mod shopping;
 pub mod spaces;
 pub mod tasks;
 pub mod tech;
+pub mod timeline;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
 pub use calendar::{
@@ -42,3 +43,4 @@ pub use shopping::*;
 pub use spaces::{group_by_top, DEFAULT_SPACES};
 pub use tasks::*;
 pub use tech::{tech_recent, TechEntry, DEFAULT_ROOMS, WORK_SPACE};
+pub use timeline::{layout_overlaps, minutes, snap_time, week_days};

@@ -100,6 +100,19 @@ fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
 
+const SEEN_KEY: &str = "checko.lastseen.v1";
+
+fn last_seen() -> Option<NaiveDateTime> {
+    let v = storage()?.get_item(SEEN_KEY).ok().flatten()?;
+    NaiveDateTime::parse_from_str(&v, "%Y-%m-%dT%H:%M:%S").ok()
+}
+
+fn save_last_seen(t: NaiveDateTime) {
+    if let Some(s) = storage() {
+        let _ = s.set_item(SEEN_KEY, &t.format("%Y-%m-%dT%H:%M:%S").to_string());
+    }
+}
+
 fn sent() -> Vec<String> {
     storage()
         .and_then(|s| s.get_item(SENT_KEY).ok().flatten())
@@ -386,8 +399,13 @@ fn listen_for_actions(store: Store) {
 /// Start the in-app timer (call once at app start).
 pub fn start(store: Store) {
     listen_for_actions(store);
-    // reminders up to 10 minutes late are still shown (app just opened)
-    let last = StoredValue::new(local_now() - chrono::Duration::minutes(10));
+    // Reminders that came due while Checko was closed are still shown (as cards)
+    // when it opens again – at most the last 12 hours. This is the fallback when
+    // the push service is blocked (e.g. company network).
+    let from = last_seen()
+        .map(|t| t.max(local_now() - chrono::Duration::hours(12)))
+        .unwrap_or_else(|| local_now() - chrono::Duration::minutes(10));
+    let last = StoredValue::new(from.min(local_now()));
     let tick = move || {
         if permission() != NotificationPermission::Granted {
             return;
@@ -399,6 +417,7 @@ pub fn start(store: Store) {
                 .with_untracked(|t| reminders_between(e, t, last.get_value(), now))
         });
         last.set_value(now);
+        save_last_seen(now);
         let done = sent();
         for r in due.into_iter().filter(|r| !done.contains(&r.key)) {
             mark_sent(&r.key);

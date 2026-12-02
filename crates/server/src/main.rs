@@ -14,6 +14,7 @@
 //! - `ALLOWED_ORIGINS` comma-separated (default: GitHub Pages + localhost)
 //! - `ALLOW_REGISTRATION` = "false" to close sign-ups after creating your account
 
+mod backup;
 mod push;
 
 use std::{net::SocketAddr, sync::Arc};
@@ -553,6 +554,8 @@ fn app(state: Shared) -> Router {
         .route("/api/widget", get(widget))
         .route("/api/feed", post(feed_token))
         .route("/api/feed/{file}", get(feed))
+        .route("/api/backups", get(backup::list).post(backup::create))
+        .route("/api/backups/{id}/restore", post(backup::restore))
         .route("/api/push/key", get(push::key))
         .route("/api/push/subscribe", post(push::subscribe))
         .route("/api/push/test", post(push::test))
@@ -574,6 +577,9 @@ async fn main() {
     push::migrate(&db)
         .await
         .expect("Push-Tabellen konnten nicht angelegt werden");
+    backup::migrate(&db)
+        .await
+        .expect("Backup-Tabelle konnte nicht angelegt werden");
     let vapid = push::vapid(&db).await.expect("VAPID-Schlüssel");
     let allow_registration = std::env::var("ALLOW_REGISTRATION")
         .map(|v| v != "false")
@@ -584,6 +590,7 @@ async fn main() {
         vapid: Arc::new(vapid),
     });
     push::spawn_scheduler(state.clone());
+    backup::spawn_daily(state.clone());
 
     let port: u16 = std::env::var("PORT")
         .ok()

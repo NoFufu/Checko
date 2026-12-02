@@ -1216,6 +1216,10 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .feed-url { width: 100%; font: inherit; font-size: 0.8rem; padding: 0.55rem 0.7rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--panel-soft); color: var(--text); }
 .feed-url:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 3px rgb(101 169 130 / 0.2); }
 
+/* Server-Sicherungen */
+.backup-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.backup-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+
 /* Geplant */
 .planned { display: flex; flex-direction: column; gap: 1.25rem; margin-top: 1rem; }
 .plan-group .list-heading .count { margin-left: 0.4rem; font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--panel-soft); color: var(--muted); }
@@ -1698,4 +1702,40 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
   /* Termine: Datum nie abschneiden, Titel kürzen */
   .suggest-title { min-width: 0; }
   .suggest-why { flex: none; white-space: nowrap; }
+/* Wochen- und Tagesansicht (Zeitraster) */
+.tl { --hour: 3.2rem; --gutter: 3.2rem; padding: 0; overflow: hidden; }
+.tl-row { display: grid; grid-template-columns: var(--gutter) repeat(var(--n), minmax(0, 1fr)); }
+.tl-gutter { font-size: 0.65rem; color: var(--muted); padding: 0.4rem 0.3rem; text-align: right; align-self: end; }
+.tl-head { border-bottom: 1px solid var(--border); }
+.tl-dayhead { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.45rem 0.2rem; background: none; border: 0; border-left: 1px solid var(--border); cursor: pointer; font: inherit; color: var(--text); }
+.tl-dayhead:hover { background: var(--panel-soft); }
+.tl-wd { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tl-num { display: inline-grid; place-items: center; min-width: 1.9rem; height: 1.9rem; border-radius: 999px; font-weight: 700; }
+.tl-dayhead.today .tl-num { background: #15803d; color: #fff; }
+.tl-dayhead.selected:not(.today) .tl-num { box-shadow: inset 0 0 0 1.5px var(--text); }
+.tl-allday { border-bottom: 1px solid var(--border); min-height: 1.8rem; }
+.tl-allcol { border-left: 1px solid var(--border); padding: 0.15rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.tl-scroll { max-height: min(70vh, 44rem); overflow-y: auto; overscroll-behavior: contain; }
+.tl-body { position: relative; display: grid; grid-template-columns: var(--gutter) repeat(var(--n), minmax(0, 1fr)); height: calc(var(--hour) * 24); }
+.tl-hours { position: relative; }
+.tl-hours span { position: absolute; right: 0.3rem; transform: translateY(-50%); font-size: 0.65rem; color: var(--muted); }
+.tl-col { position: relative; border-left: 1px solid var(--border); cursor: cell;
+  background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px calc(100% / 24)); }
+.tl-col.today { background-color: color-mix(in srgb, var(--green) 5%, transparent); }
+.tl-block { position: absolute; box-sizing: border-box; padding: 0.15rem 0.35rem; border-radius: 0.4rem; border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 20%, var(--panel)); font-size: 0.74rem; line-height: 1.2; overflow: hidden; cursor: pointer; touch-action: pan-y; transition: box-shadow 0.15s; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tl-block:hover, .tl-block:focus-visible { box-shadow: 0 0 0 1px var(--c); outline: 0; }
+.tl-block.task { background: var(--panel); border: 1px dashed var(--c); border-left-style: solid; }
+.tl-block.done { opacity: 0.55; text-decoration: line-through; }
+.tl-block.lifted { box-shadow: var(--shadow-sm), 0 0 0 1.5px var(--c); pointer-events: none; opacity: 0.9; }
+.tl-title { display: block; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.tl-time { display: block; font-size: 0.66rem; opacity: 0.75; }
+.tl-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger, #b4472a); pointer-events: none; z-index: 4; }
+.tl-now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 999px; background: inherit; }
+@media (max-width: 700px) {
+  .tl { --gutter: 2.3rem; --hour: 3rem; }
+  .tl-hours span { font-size: 0.6rem; right: 0.15rem; }
+  .tl-block { padding: 0.1rem 0.2rem; font-size: 0.66rem; border-left-width: 2px; }
+  .tl-gutter { font-size: 0.55rem; padding: 0.3rem 0.1rem; }
+  .tl-allcol .cal-chip { font-size: 0; height: 0.45rem; width: 0.45rem; padding: 0; border-radius: 999px; background: var(--c) !important; border: 0 !important; }
 }
