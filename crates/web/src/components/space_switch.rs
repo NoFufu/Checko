@@ -7,6 +7,13 @@ use crate::store::Store;
 #[component]
 pub fn SpaceSwitch() -> impl IntoView {
     let store = Store::get();
+    // Accent colours follow the area: CSS reads <html data-space="...">.
+    Effect::new(move |_| {
+        let name = store.space.get().to_lowercase();
+        if let Some(el) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element()) {
+            let _ = el.set_attribute("data-space", &name);
+        }
+    });
     view! {
         <div class="space-switch" data-space=move || store.space.get().to_lowercase() role="group" aria-label="Bereich wählen">
             <ToggleGroup>
