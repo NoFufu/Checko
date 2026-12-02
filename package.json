@@ -4,6 +4,7 @@
   "scripts": {
     "css": "tailwindcss -i crates/web/style/input.css -o crates/web/style/output.css",
     "checkup": "node e2e/checkup.mjs",
+    "screens": "node e2e/screens.mjs",
     "checkup:report": "node e2e/report.mjs"
   },
   "devDependencies": {

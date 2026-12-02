@@ -46,6 +46,17 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run checkup
+      # Bildschirm-Simulation (iPhone + PC): nur Bilder, blockiert nichts
+      - name: Screenshots (iPhone und PC)
+        continue-on-error: true
+        run: npm run screens
+      - name: Screenshots hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screens
+          if-no-files-found: ignore
       - name: Bewertungsbogen hochladen
         if: always()
         uses: actions/upload-artifact@v4

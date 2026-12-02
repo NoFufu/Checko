@@ -1676,3 +1676,26 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .theme-toggle.is-dark .theme-sun { transform: rotate(90deg) scale(0.3); opacity: 0; }
 .theme-toggle.is-dark .theme-moon { transform: rotate(0) scale(1); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .theme-icon { transition: opacity 0.1s; transform: none !important; } }
+
+/* ===== Handy: Reparatur nach dem ruhigen Look (Tab-Leiste, „Als Nächstes“, Abstand zum +-Knopf) ===== */
+@media (max-width: 639px) {
+  .app-main { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+  /* Tab-Leiste: großes Symbol, Zahl als kleine Marke an der Ecke, aktiver Tab als ruhige Kapsel */
+  .sidebar .nav-item { flex-direction: column; justify-content: center; align-items: center; gap: 0.2rem; width: auto; padding: 0.3rem 0.1rem; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+  .sidebar .nav-item .nav-label { translate: none; }
+  .sidebar .nav-item .checko-icon { box-sizing: border-box; width: 3.6rem; height: 2.1rem; padding: 0.3rem 1rem; border-radius: 999px; color: var(--muted); background: none !important; }
+  .sidebar .nav-item[aria-current="page"] { color: var(--text); background: transparent; }
+  .sidebar .nav-item[aria-current="page"] .checko-icon { color: var(--icon-accent); background: color-mix(in srgb, var(--icon-accent) 18%, transparent) !important; }
+  .sidebar .nav-item .nav-count {
+    position: absolute; top: 0; left: calc(50% + 0.6rem); margin: 0; min-width: 1.1rem; padding: 0 0.3rem; border: 0;
+    border-radius: 999px; line-height: 1.1rem; font-size: 0.68rem; font-weight: 700; text-align: center;
+    background: var(--text) !important; color: var(--bg) !important;
+  }
+  /* „Als Nächstes“: eine ganze Karte mit Rahmen, nicht nur eine halbe Linie */
+  .hero { align-items: stretch; }
+  .upnext { align-self: stretch; margin: 0.7rem 0 0; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 0.9rem; background: var(--panel); }
+  .upnext-main { gap: 0.8rem; }
+  /* Termine: Datum nie abschneiden, Titel kürzen */
+  .suggest-title { min-width: 0; }
+  .suggest-why { flex: none; white-space: nowrap; }
+}
