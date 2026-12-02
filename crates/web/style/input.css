@@ -1743,3 +1743,15 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 
 /* Hinweise: offline, neue Version */
 .info-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 1rem 0; padding: 0.5rem 0.75rem; border-radius: 0.75rem; font-size: 0.875rem; background: var(--panel-soft); color: var(--text); border: 1px solid var(--border-strong, var(--border)); }
+
+/* Aufgaben nach Kategorien gruppiert (wie die Seitenleiste) */
+.cat-group { margin-bottom: 0.4rem; }
+.cat-group > .list-heading { margin-top: 1.1rem; font-size: 1.05rem; gap: 0.55rem; }
+.task-col > .cat-group:first-child > .list-heading { margin-top: 0; }
+.cat-group .area-icon { width: 1.9rem; height: 1.9rem; font-size: 1.2rem; border-radius: 0.55rem; }
+.cat-group .count { margin-left: 0.2rem; font-size: 0.8rem; font-weight: 700; color: var(--muted); background: none; padding: 0; }
+.cat-sub { margin-left: 0.4rem; }
+.sub-heading { display: flex; align-items: center; gap: 0.5rem; margin: 0.8rem 0 0.35rem 0.25rem; font-size: 0.9rem; font-weight: 700; color: var(--text); }
+.sub-heading .area-icon { width: 1.6rem; height: 1.6rem; font-size: 1.05rem; }
+.list-heading-main { margin-top: 1.6rem; }
+.look-emoji .cat-group .area-icon, .look-dot .cat-group .area-icon { background: none; }
