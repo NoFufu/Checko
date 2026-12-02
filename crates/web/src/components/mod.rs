@@ -8,6 +8,7 @@ pub mod blur_text;
 pub mod icon;
 pub mod logo;
 // Mascot is paused for now (kept for later).
+pub mod font_size;
 #[allow(dead_code)]
 pub mod mascot;
 pub mod quick_add;
