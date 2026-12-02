@@ -365,7 +365,10 @@ impl Store {
             for top in tops {
                 let kids: Vec<String> = areas
                     .iter()
-                    .filter(|a| p.category_parent(a).is_some_and(|g| g.eq_ignore_ascii_case(&top)))
+                    .filter(|a| {
+                        p.category_parent(a)
+                            .is_some_and(|g| g.eq_ignore_ascii_case(&top))
+                    })
                     .cloned()
                     .collect();
                 out.push((top, false));

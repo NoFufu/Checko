@@ -446,7 +446,15 @@ fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
 }
 
 /// (date, time, title, colour, kind, id, is a to-do)
-type SoonRow = (chrono::NaiveDate, Option<chrono::NaiveTime>, String, String, checko_core::ItemKind, uuid::Uuid, bool);
+type SoonRow = (
+    chrono::NaiveDate,
+    Option<chrono::NaiveTime>,
+    String,
+    String,
+    checko_core::ItemKind,
+    uuid::Uuid,
+    bool,
+);
 
 /// One list for everything that comes up: appointments of the next 14 days
 /// and tasks due soon (those get a "+" to put them on Heute). Always with
@@ -461,19 +469,42 @@ fn Soon() -> impl IntoView {
         store.events.with(|e| {
             store.tasks.with(|t| {
                 for i in checko_core::items_between(e, t, from, from + chrono::Duration::days(14)) {
-                    if i.done || !i.appointment || i.date <= from || !store.category_in_space(i.category.as_deref()) {
+                    if i.done
+                        || !i.appointment
+                        || i.date <= from
+                        || !store.category_in_space(i.category.as_deref())
+                    {
                         continue;
                     }
-                    let c = i.category.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "var(--green)".to_string());
+                    let c = i
+                        .category
+                        .as_deref()
+                        .map(crate::ui::area_color)
+                        .unwrap_or_else(|| "var(--green)".to_string());
                     v.push((i.date, i.start, i.title.clone(), c, i.kind, i.id, false));
                 }
                 for (s, task) in checko_core::my_day_suggestions(t, from) {
-                    if s != checko_core::Suggestion::DueSoon || task.is_appointment() || !store.in_space(task) {
+                    if s != checko_core::Suggestion::DueSoon
+                        || task.is_appointment()
+                        || !store.in_space(task)
+                    {
                         continue;
                     }
                     let Some(d) = task.due else { continue };
-                    let c = task.area.as_deref().map(crate::ui::area_color).unwrap_or_else(|| "var(--green)".to_string());
-                    v.push((d, None, task.title.clone(), c, checko_core::ItemKind::Task, task.meta.id, true));
+                    let c = task
+                        .area
+                        .as_deref()
+                        .map(crate::ui::area_color)
+                        .unwrap_or_else(|| "var(--green)".to_string());
+                    v.push((
+                        d,
+                        None,
+                        task.title.clone(),
+                        c,
+                        checko_core::ItemKind::Task,
+                        task.meta.id,
+                        true,
+                    ));
                 }
             })
         });
