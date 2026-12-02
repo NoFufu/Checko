@@ -73,6 +73,23 @@ pub fn due_label(due: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
     }
 }
 
+/// Always the real date: "Fr, 4.12." (with "Heute"/"Morgen" in front when it applies).
+pub fn date_label(d: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
+    use chrono::Datelike;
+    const SHORT: [&str; 7] = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+    let base = format!(
+        "{}, {}.{}.",
+        SHORT[d.weekday().num_days_from_sunday() as usize],
+        d.day(),
+        d.month()
+    );
+    match (d - today).num_days() {
+        0 => format!("Heute, {base}"),
+        1 => format!("Morgen, {base}"),
+        _ => base,
+    }
+}
+
 /// "20.11. 14:03" in the browser's local time.
 pub fn local_label(t: chrono::DateTime<chrono::Utc>) -> String {
     let d = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(t.timestamp_millis() as f64));

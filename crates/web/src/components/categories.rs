@@ -9,6 +9,7 @@ use crate::ui::{area_color, category_icon, default_area_color, default_category_
 fn hex_for(color: &str) -> String {
     match color {
         "var(--lavender)" => "#a48cd9".into(),
+        "var(--blue)" => "#6fa8dc".into(),
         "var(--green)" => "#65a982".into(),
         "var(--peach)" => "#f4a587".into(),
         c => c.to_string(),
@@ -22,7 +23,8 @@ pub fn CategoryManager() -> impl IntoView {
     view! {
         <GroupManager />
         <form class="cat-add" on:submit=move |e| { e.prevent_default(); store.new_category(&new_cat.get_untracked()); new_cat.set(String::new()); }>
-            <input class="cat-name-input cat-add-input" placeholder="Neue Kategorie, z. B. Garten" aria-label="Neue Kategorie" bind:value=new_cat />
+            <input class="cat-name-input cat-add-input" placeholder="Neue Kategorie, z. B. Garten" aria-label="Neue Kategorie" bind:value=new_cat
+                on:blur=move |_| { let v = new_cat.get_untracked(); if !v.trim().is_empty() { store.new_category(&v); new_cat.set(String::new()); } } />
             <button type="submit" class="btn btn-outline btn-sm">"Hinzufügen"</button>
         </form>
         <ul class="cat-manage">
@@ -210,7 +212,8 @@ pub fn SpaceManager() -> impl IntoView {
     view! {
         <form class="cat-add" on:submit=move |e| { e.prevent_default(); store.set_spaces(&text.get_untracked()); text.set(spaces().join(", ")); }>
             <label class="sr-only" for="spaces-input">"Bereiche, mit Komma getrennt"</label>
-            <input id="spaces-input" class="cat-name-input cat-add-input" bind:value=text placeholder="Privat, Arbeit" />
+            <input id="spaces-input" class="cat-name-input cat-add-input" bind:value=text placeholder="Privat, Arbeit"
+                on:blur=move |_| { store.set_spaces(&text.get_untracked()); text.set(spaces().join(", ")); } />
             <button type="submit" class="btn btn-outline btn-sm">"Speichern"</button>
         </form>
         <ul class="space-assign">
@@ -357,7 +360,8 @@ fn GroupManager() -> impl IntoView {
                 } />
             </ul>
             <form class="cat-add" on:submit=move |e| { e.prevent_default(); store.add_group(&new_group.get_untracked()); new_group.set(String::new()); }>
-                <input class="cat-name-input cat-add-input" placeholder="Neue Überkategorie, z. B. Zuhause" aria-label="Neue Überkategorie" bind:value=new_group />
+                <input class="cat-name-input cat-add-input" placeholder="Neue Überkategorie, z. B. Zuhause" aria-label="Neue Überkategorie" bind:value=new_group
+                    on:blur=move |_| { let v = new_group.get_untracked(); if !v.trim().is_empty() { store.add_group(&v); new_group.set(String::new()); } } />
                 <button type="submit" class="btn btn-outline btn-sm">"Anlegen"</button>
             </form>
             <p class="text-sm text-muted">"Danach bei jeder Kategorie unten die Überkategorie wählen."</p>
