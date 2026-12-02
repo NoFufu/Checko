@@ -1702,6 +1702,7 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
   /* Termine: Datum nie abschneiden, Titel kürzen */
   .suggest-title { min-width: 0; }
   .suggest-why { flex: none; white-space: nowrap; }
+}
 /* Wochen- und Tagesansicht (Zeitraster) */
 .tl { --hour: 3.2rem; --gutter: 3.2rem; padding: 0; overflow: hidden; }
 .tl-row { display: grid; grid-template-columns: var(--gutter) repeat(var(--n), minmax(0, 1fr)); }
