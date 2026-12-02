@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Checko – Erweiterung verbinden</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #251e2e; }
+  textarea { width: 100%; height: 6rem; font: 12px monospace; box-sizing: border-box; }
+  button { padding: .5rem 1rem; border-radius: 999px; border: 0; background: #15803d; color: #fff; font-weight: 600; cursor: pointer; }
+  #msg { margin-top: .75rem; min-height: 1.5em; }
+  ol { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<h1>Mit Checko verbinden</h1>
+<ol>
+  <li>In Checko: <b>Einstellungen → Erweiterung</b> → „Verbindungscode kopieren“.</li>
+  <li>Hier einfügen und speichern.</li>
+</ol>
+<textarea id="code" aria-label="Verbindungscode" placeholder="Verbindungscode hier einfügen"></textarea>
+<p><button id="save" type="button">Speichern</button></p>
+<p id="msg" role="status"></p>
+<script src="options.js"></script>
+</body>
+</html>

@@ -314,6 +314,84 @@ async fn sync(
     Ok(Json(SyncResponse { cursor, changes }))
 }
 
+// ---------- inbox (browser extension: "In Checko merken") ----------
+
+#[derive(Deserialize)]
+struct InboxRequest {
+    title: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    note: String,
+}
+
+#[derive(Serialize)]
+struct InboxResponse {
+    id: Uuid,
+    /// `true` when this link was saved before (nothing new was created).
+    existing: bool,
+}
+
+/// Save a to-do from the outside (e.g. a mail in Gmail). The new task shows up on
+/// every device with the next sync. The same link is not saved twice.
+async fn inbox(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<InboxRequest>,
+) -> ApiResult<InboxResponse> {
+    let user = user_from(&headers, &s.db).await?;
+    let title: String = req.title.trim().chars().take(200).collect();
+    let url: String = req.url.trim().chars().take(2000).collect();
+    if title.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Titel fehlt"));
+    }
+    if !url.is_empty() && !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Ungültiger Link"));
+    }
+    if !url.is_empty() {
+        let hit = sqlx::query(
+            "SELECT id FROM records WHERE user_id = $1 AND kind = 'task' AND data IS NOT NULL
+               AND data->'meta'->>'deleted_at' IS NULL AND position($2 in data->>'notes') > 0
+             LIMIT 1",
+        )
+        .bind(user)
+        .bind(&url)
+        .fetch_optional(&s.db)
+        .await?;
+        if let Some(r) = hit {
+            return Ok(Json(InboxResponse {
+                id: r.get("id"),
+                existing: true,
+            }));
+        }
+    }
+    let now = Utc::now();
+    let mut task = checko_core::Task::new(title, now);
+    let note: String = req.note.trim().chars().take(2000).collect();
+    task.notes = [note.as_str(), url.as_str()]
+        .iter()
+        .filter(|p| !p.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let id = task.meta.id;
+    let data = serde_json::to_value(&task)
+        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "Fehler beim Speichern"))?;
+    sqlx::query(
+        "INSERT INTO records (user_id, kind, id, updated_at, data) VALUES ($1, 'task', $2, $3, $4)",
+    )
+    .bind(user)
+    .bind(id)
+    .bind(now)
+    .bind(data)
+    .execute(&s.db)
+    .await?;
+    Ok(Json(InboxResponse {
+        id,
+        existing: false,
+    }))
+}
+
 // ---------- widget ----------
 
 #[derive(Deserialize)]
@@ -552,6 +630,7 @@ fn app(state: Shared) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/sync", post(sync))
         .route("/api/widget", get(widget))
+        .route("/api/inbox", post(inbox))
         .route("/api/feed", post(feed_token))
         .route("/api/feed/{file}", get(feed))
         .route("/api/backups", get(backup::list).post(backup::create))

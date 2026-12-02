@@ -1,0 +1,8 @@
+.checko-btn {
+  margin: 0 0 0 16px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #65a982; background: #fff; color: #15603a; font: 600 12px/1.6 system-ui, sans-serif;
+  vertical-align: middle;
+}
+.checko-btn:hover { background: #eaf5ee; }
+.checko-btn:disabled { cursor: default; opacity: .8; }
+.checko-btn.checko-ok { background: #15803d; color: #fff; border-color: #15803d; }
