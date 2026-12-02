@@ -50,6 +50,8 @@ pub fn SettingsPage() -> impl IntoView {
                 </div>
             </div>
 
+            <crate::components::font_size::FontSizeSetting />
+
             <InstallApp />
 
             <NotifySetup />
