@@ -310,7 +310,7 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
             <section class="panel list-panel">
                 <ul
                     class="task-list"
-                    attr:data-sortable=sortable.then_some("")
+                    data-sortable=sortable.then_some("")
                     on:dragover=move |e| if sortable { sortable::on_dragover(e) }
                     on:drop=move |e| if sortable { sortable::on_drop(e, store) }
                 >
