@@ -482,6 +482,28 @@ async function main() {
       await page.keyboard.press('Escape');
     });
 
+    await flow('Kalender: Wochen- und Tagesansicht, Termin per Ziehen verschieben', async () => {
+      await nav(page, 'Kalender');
+      const form = page.locator('.cal-form');
+      await form.locator('input[type=text]').fill('Zeitraster-Test');
+      await form.locator('input[aria-label="Von"]').fill('10:00');
+      await form.locator('input[aria-label="Bis"]').fill('11:00');
+      await form.locator('button[type=submit]').click();
+      await page.locator('.segment', { hasText: 'Woche' }).click();
+      const block = page.locator('.tl-block', { hasText: 'Zeitraster-Test' });
+      await block.waitFor({ timeout: 3000 });
+      const box = await block.boundingBox();
+      const hour = (await page.locator('.tl-col').first().boundingBox()).height / 24;
+      await page.mouse.move(box.x + 8, box.y + 8); await page.mouse.down();
+      await page.mouse.move(box.x + 8, box.y + 8 + hour * 2, { steps: 8 }); await page.mouse.up();
+      await page.waitForTimeout(300);
+      const ev = await page.evaluate(() => JSON.parse(localStorage.getItem('checko.events.v1') || '[]').find((e) => e.title === 'Zeitraster-Test'));
+      expect(ev?.start?.startsWith('12:00') && ev?.end?.startsWith('13:00'), `Termin nicht verschoben (${ev?.start}–${ev?.end})`);
+      await page.locator('.segment', { hasText: 'Tag' }).click();
+      await page.locator('.tl-block', { hasText: 'Zeitraster-Test' }).waitFor({ timeout: 3000 });
+      await page.locator('.segment', { hasText: 'Monat' }).click();
+    });
+
     await flow('Kategorie per Ziehen in Überkategorie und wieder heraus', async () => {
       await dismissPopups(page);
       await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(300);

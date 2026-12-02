@@ -60,6 +60,10 @@ pub fn TaskForm(
             if let Some(d) = store.quick_add_date.get() {
                 due.set(d.to_string());
             }
+            // a time slot picked in the week / day view
+            if let Some(t) = store.quick_add_time.get() {
+                time.set(t.format("%H:%M").to_string());
+            }
             // several days picked: every day until the last one
             if store.quick_add_until.get().is_some() {
                 repeat.set(Some(Recurrence::every(Freq::Daily)));
