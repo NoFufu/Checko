@@ -65,3 +65,20 @@ pub fn MobileHeader() -> impl IntoView {
         </button>
     }
 }
+
+/// Red bar under the header while syncing fails, so nobody works unknowingly offline.
+#[component]
+pub fn SyncBanner() -> impl IntoView {
+    let sync = crate::sync::Sync::get();
+    view! {
+        {move || match sync.status.get() {
+            crate::sync::SyncStatus::Error(e) => Some(view! {
+                <div class="sync-banner" role="alert">
+                    <span>"Sync klappt gerade nicht: " {e} ". Deine Änderungen bleiben auf diesem Gerät."</span>
+                    <button type="button" class="btn btn-outline" on:click=move |_| sync.run(crate::store::Store::get())>"Nochmal versuchen"</button>
+                </div>
+            }),
+            _ => None,
+        }}
+    }
+}

@@ -196,6 +196,8 @@ struct Backup {
     events: Vec<Event>,
     notes: Vec<Note>,
     shopping: Vec<ShoppingItem>,
+    #[serde(default)]
+    tech: Vec<checko_core::TechEntry>,
     profile: Profile,
 }
 
@@ -233,6 +235,7 @@ pub fn BackupTools() -> impl IntoView {
             events: store.events.get_untracked(),
             notes: store.notes.get_untracked(),
             shopping: store.shopping.get_untracked(),
+            tech: store.tech.get_untracked(),
             profile: store.profile.get_untracked(),
         };
         let Ok(json) = serde_json::to_string_pretty(&backup) else {
@@ -294,6 +297,9 @@ pub fn BackupTools() -> impl IntoView {
             store
                 .shopping
                 .update(|v| n += restore(v, b.shopping, |t| &mut t.meta));
+            store
+                .tech
+                .update(|v| n += restore(v, b.tech, |t| &mut t.meta));
             store.profile.update(|p| {
                 if b.profile.xp > p.xp {
                     *p = b.profile;
