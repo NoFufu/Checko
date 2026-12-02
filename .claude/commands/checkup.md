@@ -2,7 +2,7 @@
 description: App testen und einen visuellen Bewertungsbogen erstellen
 ---
 
-Führe einen Check-up von Checko durch und liefere NoFufu einen visuell ausgearbeiteten **Bewertungsbogen**.
+Führe einen Check-up von TuuDoo durch und liefere NoFufu einen visuell ausgearbeiteten **Bewertungsbogen**.
 
 1. Release-Build erstellen: `cd crates/web && trunk build --release` (realistische Tempo-Werte).
 2. Check-up starten: `npm run checkup` (im Repo-Wurzelordner). Das klickt alle Kernabläufe am PC und Handy durch, prüft Konsolenfehler, Überbreite, Barrierefreiheit (axe, WCAG AA) und Tempo und schreibt `checkup-report/report.json`, Screenshots und `checkup-report/index.html`.

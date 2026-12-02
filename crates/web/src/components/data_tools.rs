@@ -82,7 +82,7 @@ pub fn ImportList() -> impl IntoView {
     }
 }
 
-/// Box to pick or drop an `.ics` file; the events land in the Checko calendar.
+/// Box to pick or drop an `.ics` file; the events land in the TuuDoo calendar.
 #[component]
 pub fn IcsImport(#[prop(optional)] compact: bool) -> impl IntoView {
     let store = Store::get();
@@ -272,7 +272,7 @@ pub fn BackupTools() -> impl IntoView {
                 return;
             };
             let Ok(b) = serde_json::from_str::<Backup>(&text) else {
-                result.set(Some("Das ist keine Checko-Backup-Datei.".into()));
+                result.set(Some("Das ist keine TuuDoo-Backup-Datei.".into()));
                 return;
             };
             let ok = web_sys::window()

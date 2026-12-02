@@ -1,4 +1,4 @@
-//! Aus Rust/UI (toggle_group) übernommen und an Checko angepasst:
+//! Aus Rust/UI (toggle_group) übernommen und an TuuDoo angepasst:
 //! eigene Farben (CSS-Variablen), `on_click`, `aria-checked`, kein shadcn-Theme nötig.
 #![allow(dead_code)]
 

@@ -1,4 +1,4 @@
-//! Achievements ("Erfolge"): small goals that unlock as you use Checko.
+//! Achievements ("Erfolge"): small goals that unlock as you use TuuDoo.
 
 use chrono::NaiveDate;
 

@@ -182,8 +182,8 @@ pub fn Sidebar() -> impl IntoView {
                 </svg>
             </button>
             <div class="sidebar-scroll">
-                <a href=format!("{BASE}/") class="sidebar-brand" aria-label="Checko Startseite">
-                    <img class="brand-mark" src=crate::asset("brand/gecko-mark.png") alt="" width="24" height="24" />
+                <a href=format!("{BASE}/") class="sidebar-brand" aria-label="TuuDoo Startseite">
+                    <img class="brand-mark" src=crate::asset("brand/tuudoo-mark.svg") alt="" width="24" height="24" />
                     <Logo />
                 </a>
 

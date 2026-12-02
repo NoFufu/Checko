@@ -1,4 +1,4 @@
-//! Checko core: domain models and pure logic (no browser dependencies).
+//! TuuDoo core: domain models and pure logic (no browser dependencies).
 
 pub mod achievements;
 pub mod calendar;

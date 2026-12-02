@@ -1,6 +1,6 @@
 //! Two calm notes under the header: "you are offline" and "new version".
 //!
-//! Checko keeps working offline (everything lives on the device and the
+//! TuuDoo keeps working offline (everything lives on the device and the
 //! service worker keeps the app itself), so offline is no error. A new
 //! version is noticed by comparing the app file the page was started with
 //! against the one the server offers now.
@@ -72,7 +72,7 @@ pub fn StatusBanner() -> impl IntoView {
             }
         });
     };
-    // a little after the start, when Checko comes back to the front, and every 30 minutes
+    // a little after the start, when TuuDoo comes back to the front, and every 30 minutes
     set_timeout(check, Duration::from_secs(20));
     let focus = window_event_listener(leptos::ev::focus, move |_| check());
     on_cleanup(move || focus.remove());
@@ -81,12 +81,12 @@ pub fn StatusBanner() -> impl IntoView {
     view! {
         <Show when=move || !is_online.get()>
             <div class="info-banner" role="status">
-                <span>"Du bist offline. Checko funktioniert weiter, deine Änderungen werden gesendet, sobald du wieder Netz hast."</span>
+                <span>"Du bist offline. TuuDoo funktioniert weiter, deine Änderungen werden gesendet, sobald du wieder Netz hast."</span>
             </div>
         </Show>
         <Show when=move || update.get()>
             <div class="info-banner" role="status">
-                <span>"Eine neue Version von Checko ist da."</span>
+                <span>"Eine neue Version von TuuDoo ist da."</span>
                 <button type="button" class="btn btn-outline" on:click=move |_| {
                     if let Some(w) = web_sys::window() {
                         let _ = w.location().reload();

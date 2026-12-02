@@ -1,5 +1,5 @@
-// Checko service worker.
-// - On install the whole app (page, script, wasm, css) is stored, so Checko also
+// TuuDoo service worker.
+// - On install the whole app (page, script, wasm, css) is stored, so TuuDoo also
 //   starts without network right after the first visit.
 // - Afterwards: network first (a new version shows up right away), but when the
 //   network is slow or gone the stored copy is used (after 4 s).
@@ -15,7 +15,7 @@ self.addEventListener("install", (e) => {
       const res = await fetch("./", { cache: "reload" });
       const html = await res.clone().text();
       await cache.put(new URL("./", self.registration.scope).href, res);
-      const files = new Set(["manifest.webmanifest", "assets/brand/icon-192.png?v=2"]);
+      const files = new Set(["manifest.webmanifest", "assets/brand/icon-192.png?v=3"]);
       for (const m of html.matchAll(/["']([^"']+\.(?:wasm|js|css|webmanifest|png))["']/g)) files.add(m[1]);
       await Promise.all(
         [...files].map(async (f) => {
@@ -80,7 +80,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: e.data && e.data.text() }; }
   e.waitUntil(
-    self.registration.showNotification(d.title || "Checko", {
+    self.registration.showNotification(d.title || "TuuDoo", {
       body: d.body || "",
       tag: d.tag || undefined,
       actions: [
@@ -94,7 +94,7 @@ self.addEventListener("push", (e) => {
   );
 });
 
-// Tap on a notification: focus an open Checko window or open one.
+// Tap on a notification: focus an open TuuDoo window or open one.
 // Buttons "Erledigt" / "10 Min. später" are passed on to the app.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

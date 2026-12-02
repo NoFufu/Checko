@@ -48,7 +48,7 @@ fn system_dark() -> bool {
         .is_some_and(|m| m.matches())
 }
 
-/// Two small icons (sun / moon). Until you pick one, Checko follows the system.
+/// Two small icons (sun / moon). Until you pick one, TuuDoo follows the system.
 /// The chosen theme, shared by every switch on the page.
 #[derive(Clone, Copy)]
 pub struct ThemeState(RwSignal<Theme>);

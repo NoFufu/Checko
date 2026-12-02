@@ -1,4 +1,4 @@
-//! Tooltip nach Rust/UI, an Checko angepasst: reines CSS (Hover und Tastatur‑Fokus),
+//! Tooltip nach Rust/UI, an TuuDoo angepasst: reines CSS (Hover und Tastatur‑Fokus),
 //! der Text hängt per `aria-describedby` am Auslöser. Escape ist nicht nötig, weil
 //! der Tipp nur beim Hovern/Fokussieren sichtbar ist.
 

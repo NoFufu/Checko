@@ -250,7 +250,7 @@ pub struct ImportStats {
 }
 
 /// Add the imported events to `events`; events from an earlier import of the same
-/// calendar (same `UID`) are updated in place. Reminder and category set in Checko stay.
+/// calendar (same `UID`) are updated in place. Reminder and category set in TuuDoo stay.
 pub fn merge_ics(
     events: &mut Vec<Event>,
     imported: Vec<IcsEvent>,
@@ -373,7 +373,7 @@ END:VCALENDAR\r\n";
             }
         );
         assert_eq!(events[0].category.as_deref(), Some("Arbeit"));
-        events[0].remind = Some(15); // set in Checko – must survive a re-import
+        events[0].remind = Some(15); // set in TuuDoo – must survive a re-import
         let moved = OUTLOOK.replace("20261127T090000", "20261127T100000");
         let second = merge_ics(
             &mut events,

@@ -14,8 +14,8 @@ document.getElementById("save").addEventListener("click", async () => {
     }
     await chrome.storage.local.set({ server, token });
     document.getElementById("code").value = "";
-    msg.textContent = "Verbunden ✓ – jetzt auf einer Mail oder Seite auf das Checko-Symbol klicken.";
+    msg.textContent = "Verbunden ✓ – jetzt auf einer Mail oder Seite auf das TuuDoo-Symbol klicken.";
   } catch (_) {
-    msg.textContent = "Der Code passt nicht. Bitte in Checko neu kopieren.";
+    msg.textContent = "Der Code passt nicht. Bitte in TuuDoo neu kopieren.";
   }
 });

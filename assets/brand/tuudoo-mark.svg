@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><title>TuuDoo</title><defs>
+<path id="hook" d="M0 134 A134 134 0 0 1 134 0 H240 A60 60 0 0 1 300 60 V200 H200 V100 H154 A54 54 0 0 0 100 154 V300 H60 A60 60 0 0 1 0 240Z"/>
+<linearGradient id="warm" x2=".65" y2="1"><stop stop-color="#FFE56A"/><stop offset=".48" stop-color="#FFB000"/><stop offset="1" stop-color="#FF7800"/></linearGradient>
+<linearGradient id="red" x2=".75" y2="1"><stop stop-color="#F43B54"/><stop offset=".55" stop-color="#D61F45"/><stop offset="1" stop-color="#A60736"/></linearGradient>
+<g id="mark"><use href="#hook" fill="url(#warm)"/><use href="#hook" fill="url(#red)" transform="rotate(180 200 200)"/></g>
+<g id="word"><path d="M0 0H66V17H43V80H23V17H0Z M73 22H90V56Q90 65 99 65Q108 65 108 56V22H125V56Q125 81 99 81Q73 81 73 56Z M136 22H153V56Q153 65 162 65Q171 65 171 56V22H188V56Q188 81 162 81Q136 81 136 56Z"/>
+<path fill-rule="evenodd" d="M201 0H231A40 40 0 0 1 231 80H201Z M220 17V63H230A23 23 0 0 0 230 17Z M308 19A31 31 0 1 1 308 81A31 31 0 1 1 308 19Z M308 36A14 14 0 1 0 308 64A14 14 0 1 0 308 36Z M376 19A31 31 0 1 1 376 81A31 31 0 1 1 376 19Z M376 36A14 14 0 1 0 376 64A14 14 0 1 0 376 36Z"/></g></defs><use href="#mark"/></svg>

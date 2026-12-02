@@ -1,6 +1,6 @@
 //! Export as a calendar feed (`.ics`), e.g. to subscribe in Outlook.
 //!
-//! Contains Checko's own calendar events and tasks that are appointments.
+//! Contains TuuDoo's own calendar events and tasks that are appointments.
 //! Events imported from Outlook (`source_uid`) are left out, so they do not
 //! show up twice there. Times are local German time (`Europe/Berlin`).
 
@@ -142,8 +142,8 @@ fn write_entry(e: &Entry, stamp: DateTime<Utc>, out: &mut String) {
 /// Build the calendar feed. `stamp` = time of creation (DTSTAMP).
 pub fn write_ics(events: &[Event], tasks: &[Task], stamp: DateTime<Utc>) -> String {
     let mut out = String::from(
-        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Checko//Checko//DE\r\n\
-CALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Checko\r\n\
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//TuuDoo//TuuDoo//DE\r\n\
+CALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:TuuDoo\r\n\
 X-WR-TIMEZONE:Europe/Berlin\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n\
 X-PUBLISHED-TTL:PT1H\r\n",
     );
