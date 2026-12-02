@@ -8,7 +8,7 @@ use crate::store::Store;
 pub fn SpaceSwitch() -> impl IntoView {
     let store = Store::get();
     view! {
-        <div class="space-switch" role="group" aria-label="Bereich wählen">
+        <div class="space-switch" data-space=move || store.space.get().to_lowercase() role="group" aria-label="Bereich wählen">
             <ToggleGroup>
                 {move || {
                     store

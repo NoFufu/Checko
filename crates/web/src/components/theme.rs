@@ -79,27 +79,19 @@ pub fn ThemeSwitch() -> impl IntoView {
         Theme::System => system_dark(),
     };
 
-    let option = move |t: Theme, glyph: Glyph, label: &'static str| {
-        let active = move || dark() == (t == Theme::Dark);
-        view! {
-            <button
-                type="button"
-                class="theme-option"
-                class:active=active
-                aria-pressed=move || active().to_string()
-                aria-label=label
-                title=label
-                on:click=move |_| theme.set(t)
-            >
-                <Icon glyph=glyph size=15 />
-            </button>
-        }
-    };
+    let toggle = move |_| theme.set(if dark() { Theme::Light } else { Theme::Dark });
 
     view! {
-        <div class="theme-switch" role="group" aria-label="Farbschema">
-            {option(Theme::Light, Glyph::Sun, "Hell")}
-            {option(Theme::Dark, Glyph::Moon, "Dunkel")}
-        </div>
+        <button
+            type="button"
+            class="theme-toggle"
+            class:is-dark=dark
+            aria-label=move || if dark() { "Zum hellen Modus wechseln" } else { "Zum dunklen Modus wechseln" }
+            title=move || if dark() { "Hell" } else { "Dunkel" }
+            on:click=toggle
+        >
+            <span class="theme-icon theme-sun"><Icon glyph=Glyph::Sun size=20 /></span>
+            <span class="theme-icon theme-moon"><Icon glyph=Glyph::Moon size=20 /></span>
+        </button>
     }
 }

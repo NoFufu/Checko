@@ -25,7 +25,7 @@ pub fn default_area_color(area: &str) -> &'static str {
         "#6fa8dc", "#e6a23c", "#d17fb0", "#5bb5a2", "#c9a227", "#8e9aaf",
     ];
     match area {
-        "Arbeit" => "var(--lavender)",
+        "Arbeit" => "var(--blue)",
         "Privat" => "var(--green)",
         "Gesundheit" => "var(--peach)",
         _ => {

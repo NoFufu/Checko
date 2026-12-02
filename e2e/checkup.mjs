@@ -494,9 +494,15 @@ async function main() {
     });
 
     await flow('Hell/Dunkel umschalten', async () => {
-      await page.locator('.topbar .theme-option[aria-label="Dunkel"]').click();
-      expect(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'Dunkelmodus nicht aktiv');
-      await page.locator('.topbar .theme-option[aria-label="Hell"]').click();
+      const btn = page.locator('.topbar .theme-toggle');
+      const before = await btn.getAttribute('aria-label');
+      await btn.click();
+      expect(await btn.getAttribute('aria-label') !== before, 'Knopf wechselt den Modus nicht');
+      await btn.click();
+      expect(await btn.getAttribute('aria-label') === before, 'Zweiter Klick schaltet nicht zurück');
+      await page.locator('.topbar .theme-toggle').click();
+      expect(await page.evaluate(() => document.documentElement.dataset.theme) !== 'system', 'Theme nicht gesetzt');
+      await page.locator('.topbar .theme-toggle').click();
     });
 
     await flow('Seitenleiste ein- und ausklappen (bleibt gespeichert)', async () => {

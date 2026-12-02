@@ -354,6 +354,31 @@ impl Store {
         })
     }
 
+    /// Categories to choose from in the current Bereich, grouped: every
+    /// Überkategorie (also selectable itself) followed by its subcategories.
+    /// `keep` (the current value) is always included.
+    pub fn category_choices(&self, keep: &str) -> Vec<(String, bool)> {
+        let tops = self.space_tops();
+        let areas = self.areas();
+        let mut out: Vec<(String, bool)> = Vec::new();
+        self.profile.with(|p| {
+            for top in tops {
+                let kids: Vec<String> = areas
+                    .iter()
+                    .filter(|a| p.category_parent(a).is_some_and(|g| g.eq_ignore_ascii_case(&top)))
+                    .cloned()
+                    .collect();
+                out.push((top, false));
+                out.extend(kids.into_iter().map(|k| (k, true)));
+            }
+        });
+        if !keep.is_empty() && !out.iter().any(|(n, _)| n.eq_ignore_ascii_case(keep)) {
+            let child = self.profile.with(|p| p.category_parent(keep).is_some());
+            out.push((keep.to_string(), child));
+        }
+        out
+    }
+
     /// Task matches the category filter (category or Überkategorie), reactive.
     pub fn matches(&self, t: &Task, filter: Option<&str>) -> bool {
         self.profile.with(|p| p.task_matches(t, filter))
