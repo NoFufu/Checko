@@ -515,6 +515,24 @@ async function main() {
       expect(!(await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).count()), 'nicht wieder herausgezogen');
     });
 
+    await flow('Offline: Checko startet ohne Netz und merkt sich Eingaben', async () => {
+      const off = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+      const op = await off.newPage();
+      try {
+        await op.goto(APP, { waitUntil: 'load' }); await op.waitForSelector('.app-shell', { timeout: 15000 });
+        await op.evaluate(() => navigator.serviceWorker.ready);
+        await op.waitForFunction(async () => (await caches.keys()).length > 0 && (await (await caches.open((await caches.keys())[0])).keys()).length > 3, null, { timeout: 15000 });
+        await off.setOffline(true);
+        await op.reload(); await op.waitForSelector('.app-shell', { timeout: 10000 });
+        expect(await op.locator('.info-banner', { hasText: 'offline' }).count() > 0, 'Offline-Hinweis fehlt');
+        await op.keyboard.press('Control+k'); await op.waitForSelector('.dialog');
+        await op.fill('.dialog input[type=text]', 'Offline-Test'); await op.keyboard.press('Enter');
+        await op.waitForTimeout(400);
+        await op.reload(); await op.waitForSelector('.app-shell', { timeout: 10000 });
+        expect((await op.evaluate(() => localStorage.getItem('checko.tasks.v1') || '')).includes('Offline-Test'), 'Eingabe ging offline verloren');
+      } finally { await off.close(); }
+    });
+
     await flow('Hell/Dunkel umschalten', async () => {
       const btn = page.locator('.topbar .theme-toggle');
       const before = await btn.getAttribute('aria-label');
