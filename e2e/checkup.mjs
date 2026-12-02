@@ -319,8 +319,8 @@ async function main() {
       await dlg.locator('.add-options select').filter({ has: page.locator('option[value="days"]') }).selectOption('days');
       const row = dlg.locator('[aria-label="Wochentage"]');
       await row.waitFor();
-      await row.locator('button[title="Mittwoch"]').click();
-      await row.locator('button[title="Freitag"]').click();
+      // Heutiger Wochentag ist vorgewählt – zwei andere dazuklicken (unabhängig vom Wochentag des Tests).
+      for (let i = 0; i < 2; i++) await row.locator('button[aria-checked="false"]').first().click();
       expect(await row.locator('button[aria-checked="true"]').count() === 3, 'Es sollten 3 Wochentage gewählt sein');
       await page.screenshot({ path: join(OUT, 'wochentage.jpg'), type: 'jpeg', quality: 72 });
       await dlg.locator('input[aria-label="Neue Aufgabe"]').press('Enter');
@@ -329,7 +329,7 @@ async function main() {
         const key = Object.keys(localStorage).find((k) => k.startsWith('checko.tasks'));
         return JSON.parse(localStorage.getItem(key) || '[]').find((t) => t.title === 'Sport Wochentage')?.recurrence?.weekdays;
       });
-      expect(wd !== undefined && wd > 0 && (wd & 4) && (wd & 16), `Wochentage nicht gespeichert (${wd})`);
+      expect(wd !== undefined && wd.toString(2).replace(/0/g, '').length === 3, `Wochentage nicht gespeichert (${wd})`);
     });
 
     await flow('Kalender: Termin anklicken, bearbeiten und Erinnerung setzen', async () => {
