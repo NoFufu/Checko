@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Checko – In Checko merken",
+  "version": "1.0.0",
+  "description": "Legt aus einer Mail (Gmail, Outlook im Web) oder jeder anderen Seite mit einem Klick eine Aufgabe in Checko an.",
+  "icons": { "128": "icon-192.png" },
+  "action": { "default_title": "In Checko merken" },
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "contextMenus", "storage", "scripting"],
+  "host_permissions": ["https://*.onrender.com/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["gmail.js"],
+      "css": ["gmail.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

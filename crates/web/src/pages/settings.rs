@@ -164,7 +164,49 @@ pub fn SettingsPage() -> impl IntoView {
             <Show when=signed_in>
                 <WidgetSetup />
             </Show>
+
+            <Show when=signed_in>
+                <ExtensionSetup />
+            </Show>
         </div>
+    }
+}
+
+/// Browser extension "In Checko merken": one code (server + login) to paste into it.
+#[component]
+fn ExtensionSetup() -> impl IntoView {
+    let sync = Sync::get();
+    let msg = RwSignal::new(None::<String>);
+    let copy = move |_| {
+        let c = sync.config.get_untracked();
+        let json = serde_json::json!({ "server": c.server, "token": c.token }).to_string();
+        let code = web_sys::window().and_then(|w| w.btoa(&json).ok());
+        if let (Some(w), Some(code)) = (web_sys::window(), code) {
+            let _ = w.navigator().clipboard().write_text(&code);
+            msg.set(Some(
+                "Verbindungscode kopiert ✓ – jetzt in der Erweiterung einfügen.".into(),
+            ));
+        }
+    };
+    let zip = format!("{}/checko-erweiterung.zip", crate::BASE);
+    view! {
+        <section class="panel settings-section">
+            <h2 class="section-head"><Icon glyph=Glyph::Add size=18 />"Erweiterung „In Checko merken“"</h2>
+            <p class="text-sm text-muted">
+                "Für Chrome und Edge am PC: In Gmail erscheint neben dem Betreff ein Knopf, der aus der Mail eine Aufgabe mit Link macht. "
+                "Auf jeder anderen Seite (auch Outlook im Web) geht es über das Checko-Symbol oder die rechte Maustaste."
+            </p>
+            <ol class="widget-steps">
+                <li><a href=zip download>"Erweiterung herunterladen (ZIP)"</a>" und entpacken."</li>
+                <li>"Im Browser "<b>"chrome://extensions"</b>" öffnen, oben rechts „Entwicklermodus“ einschalten, dann "<b>"Entpackte Erweiterung laden"</b>" und den Ordner wählen."</li>
+                <li>"Hier „Verbindungscode kopieren“ und in den Einstellungen der Erweiterung einfügen (öffnen sich beim ersten Klick von selbst)."</li>
+            </ol>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-primary" on:click=copy>"Verbindungscode kopieren"</button>
+            </div>
+            <p class="text-sm text-muted">"Der Code enthält deinen Zugang – nicht weitergeben. Sperrt die Firma Erweiterungen, geht das nur am privaten Gerät."</p>
+            {move || msg.get().map(|m| view! { <p class="text-sm mt-2" role="status">{m}</p> })}
+        </section>
     }
 }
 

@@ -38,6 +38,7 @@ jobs:
         run: |
           trunk build --release --public-url "/${{ github.event.repository.name }}/"
           cp dist/index.html dist/404.html
+          (cd ../../extension && zip -qr ../crates/web/dist/checko-erweiterung.zip .)
       # Check-up: clicks through the main flows in a real browser.
       # If a flow breaks, the step fails and nothing is published.
       - name: Check-up
