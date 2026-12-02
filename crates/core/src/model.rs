@@ -66,6 +66,9 @@ pub struct Step {
     pub done: bool,
 }
 
+/// Tag the extension puts on tasks made from a mail.
+pub const MAIL_TAG: &str = "Mail";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Task {
     pub meta: Meta,
@@ -113,6 +116,13 @@ pub struct Task {
 }
 
 impl Task {
+    /// Saved from a mail (browser extension "In Checko merken"): these live in
+    /// their own list "Gekennzeichnete Mails", whatever Bereich is chosen.
+    pub fn is_mail(&self) -> bool {
+        self.tags.iter().any(|t| t.eq_ignore_ascii_case(MAIL_TAG))
+            || self.notes.contains("https://mail.google.com/")
+    }
+
     pub fn new(title: impl Into<String>, now: DateTime<Utc>) -> Self {
         Self {
             meta: Meta::new(now),
@@ -238,5 +248,22 @@ mod tests {
     fn ids_are_unique() {
         let now = Utc::now();
         assert_ne!(Meta::new(now).id, Meta::new(now).id);
+    }
+}
+
+#[cfg(test)]
+mod mail_tests {
+    use super::*;
+
+    #[test]
+    fn mail_tasks_are_recognised() {
+        let now = Utc::now();
+        let mut t = Task::new("Re: Angebot", now);
+        assert!(!t.is_mail());
+        t.tags.push("mail".into());
+        assert!(t.is_mail());
+        let mut old = Task::new("Alt", now);
+        old.notes = "Mail von X\nhttps://mail.google.com/mail/u/0/#inbox/abc".into();
+        assert!(old.is_mail());
     }
 }

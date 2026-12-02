@@ -27,6 +27,7 @@ function addButton() {
     const r = await chrome.runtime.sendMessage({ type: "save", item: mailItem() });
     b.textContent = r && r.text ? r.text : "Fehler";
     b.classList.toggle("checko-ok", !!(r && r.ok));
+    if (r && r.ok) return; // stays green: this mail is in Checko
     setTimeout(() => { b.textContent = "In Checko merken"; b.disabled = false; b.classList.remove("checko-ok"); }, 3500);
   });
   subject.insertAdjacentElement("afterend", b);

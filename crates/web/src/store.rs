@@ -319,6 +319,10 @@ impl Store {
 
     /// Does the task belong to the current Bereich? (reactive)
     pub fn in_space(&self, t: &Task) -> bool {
+        // mails have their own list, they belong to no Bereich
+        if t.is_mail() {
+            return false;
+        }
         let sp = self.space.get();
         self.profile
             .with(|p| p.task_space(t).eq_ignore_ascii_case(&sp))
