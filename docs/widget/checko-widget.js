@@ -1,7 +1,7 @@
-// Checko – Widget für die iPhone-App "Scriptable"
-// Dieses kleine Skript lädt das aktuelle Widget-Design automatisch von Checko,
+// TuuDoo – Widget für die iPhone-App "Scriptable"
+// Dieses kleine Skript lädt das aktuelle Widget-Design automatisch von TuuDoo,
 // du musst es also nur einmal einrichten. Funktioniert auf Start- und Sperrbildschirm.
-// SERVER und TOKEN hat Checko (Einstellungen → iPhone-Widget) eingesetzt – nicht weitergeben.
+// SERVER und TOKEN hat TuuDoo (Einstellungen → iPhone-Widget) eingesetzt – nicht weitergeben.
 
 const SERVER = "__SERVER__";
 const TOKEN = "__TOKEN__";
@@ -22,7 +22,7 @@ if (fm.fileExists(file)) {
   await importModule(file).run({ server: SERVER, token: TOKEN, app: APP });
 } else {
   const w = new ListWidget();
-  w.addText("Checko: einmal mit Internet öffnen");
+  w.addText("TuuDoo: einmal mit Internet öffnen");
   Script.setWidget(w);
   Script.complete();
 }

@@ -44,7 +44,7 @@ pub fn MobileHeader() -> impl IntoView {
     };
     view! {
         <header class="mobile-header">
-            <a href=format!("{}/", crate::BASE) class="mobile-logo" aria-label="Checko Startseite">
+            <a href=format!("{}/", crate::BASE) class="mobile-logo" aria-label="TuuDoo Startseite">
                 <super::logo::Logo />
             </a>
             <div class="flex items-center gap-1">

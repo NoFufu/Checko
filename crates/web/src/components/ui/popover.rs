@@ -1,5 +1,5 @@
-//! Popover nach Rust/UI (popover / dropdown_menu), an Checko angepasst:
-//! Checko‑Farben per CSS‑Variablen, ohne JS‑Bibliothek. Escape und Klick daneben
+//! Popover nach Rust/UI (popover / dropdown_menu), an TuuDoo angepasst:
+//! TuuDoo‑Farben per CSS‑Variablen, ohne JS‑Bibliothek. Escape und Klick daneben
 //! schließen, der Fokus springt beim Öffnen in das Fenster.
 //!
 //! ```ignore

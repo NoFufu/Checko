@@ -1,4 +1,4 @@
-//! Reminders via Web Push, so they arrive even when Checko is closed.
+//! Reminders via Web Push, so they arrive even when TuuDoo is closed.
 //!
 //! - The VAPID key pair is generated on first start and kept in the database
 //!   (table `settings`), so there is nothing to configure on Render.
@@ -204,7 +204,7 @@ pub async fn test(
             let _ = send_test(&state, user).await;
         });
         return Ok(format!(
-            "✓ Server schickt den Test in {} Min. – du kannst Checko jetzt schließen.",
+            "✓ Server schickt den Test in {} Min. – du kannst TuuDoo jetzt schließen.",
             delay.div_ceil(60)
         ));
     }
@@ -221,7 +221,7 @@ async fn send_test(s: &Shared, user: Uuid) -> Result<String, ApiError> {
     }
     let http = push_client();
     let payload = serde_json::json!({
-        "title": "Checko",
+        "title": "TuuDoo",
         "body": "Test vom Server – Erinnerungen kommen auch bei geschlossener App. 🦎",
         "tag": "checko-server-test",
     })

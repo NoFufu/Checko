@@ -1,4 +1,4 @@
-// Checko Bildschirm-Simulation: macht Screenshots aller Hauptseiten auf einem
+// TuuDoo Bildschirm-Simulation: macht Screenshots aller Hauptseiten auf einem
 // simulierten iPhone und am PC, hell und dunkel, Privat und Arbeit.
 // So fallen Layoutfehler vor dem Merge auf. Keine Bewertung, nur Bilder + Überbreiten-Check.
 //

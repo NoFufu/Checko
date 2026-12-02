@@ -116,7 +116,7 @@ pub struct Task {
 }
 
 impl Task {
-    /// Saved from a mail (browser extension "In Checko merken"): these live in
+    /// Saved from a mail (browser extension "In TuuDoo merken"): these live in
     /// their own list "Gekennzeichnete Mails", whatever Bereich is chosen.
     pub fn is_mail(&self) -> bool {
         self.tags.iter().any(|t| t.eq_ignore_ascii_case(MAIL_TAG))

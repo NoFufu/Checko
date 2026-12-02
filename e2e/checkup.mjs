@@ -1,4 +1,4 @@
-// Checko check-up: drives the built app in a real browser, checks the main
+// TuuDoo check-up: drives the built app in a real browser, checks the main
 // flows, console errors, layout overflow, accessibility (axe-core) and speed,
 // takes screenshots and writes checkup-report/report.json + the evaluation
 // sheet (index.html, see report.mjs).
@@ -515,7 +515,7 @@ async function main() {
       expect(!(await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).count()), 'nicht wieder herausgezogen');
     });
 
-    await flow('Offline: Checko startet ohne Netz und merkt sich Eingaben', async () => {
+    await flow('Offline: TuuDoo startet ohne Netz und merkt sich Eingaben', async () => {
       const off = await browser.newContext({ viewport: { width: 1200, height: 800 } });
       const op = await off.newPage();
       try {

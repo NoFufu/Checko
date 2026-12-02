@@ -1,11 +1,11 @@
-//! Checko sync server.
+//! TuuDoo sync server.
 //!
 //! - `POST /api/register` / `POST /api/login` -> `{ token }`
 //! - `POST /api/sync` (Bearer token): push local changes, get everything newer
 //!   than the client's `since` cursor. Conflicts: last write (by `updated_at`) wins.
 //! - `GET /health` for uptime pings.
 //! - `POST /api/feed` (Bearer) -> `{ token }`; `GET /api/feed/<token>.ics`: calendar
-//!   feed to subscribe in Outlook (Checko events + appointments).
+//!   feed to subscribe in Outlook (TuuDoo events + appointments).
 //! - `GET /api/push/key`, `POST /api/push/subscribe`: reminders via Web Push (see `push.rs`).
 //!
 //! Configuration via environment:
@@ -314,7 +314,7 @@ async fn sync(
     Ok(Json(SyncResponse { cursor, changes }))
 }
 
-// ---------- inbox (browser extension: "In Checko merken") ----------
+// ---------- inbox (browser extension: "In TuuDoo merken") ----------
 
 #[derive(Deserialize)]
 struct InboxRequest {
@@ -681,7 +681,7 @@ async fn main() {
         .await
         .expect("Port belegt");
     println!(
-        "Checko-Server läuft auf {addr} (Registrierung {})",
+        "TuuDoo-Server läuft auf {addr} (Registrierung {})",
         if allow_registration {
             "offen"
         } else {

@@ -1,5 +1,5 @@
-// Checko extension – saves a to-do in Checko (POST /api/inbox).
-// Opening: toolbar icon, right-click menu "In Checko merken", or the button in Gmail.
+// TuuDoo extension – saves a to-do in TuuDoo (POST /api/inbox).
+// Opening: toolbar icon, right-click menu "In TuuDoo merken", or the button in Gmail.
 
 async function settings() {
   const { server, token } = await chrome.storage.local.get(["server", "token"]);
@@ -10,7 +10,7 @@ async function save(item) {
   const { server, token } = await settings();
   if (!server || !token) {
     chrome.runtime.openOptionsPage();
-    return { ok: false, text: "Erst mit Checko verbinden (Einstellungen der Erweiterung)." };
+    return { ok: false, text: "Erst mit TuuDoo verbinden (Einstellungen der Erweiterung)." };
   }
   try {
     const res = await fetch(server.replace(/\/$/, "") + "/api/inbox", {
@@ -19,9 +19,9 @@ async function save(item) {
       body: JSON.stringify(item),
     });
     if (res.status === 401) return { ok: false, text: "Anmeldung abgelaufen – Verbindungscode neu einfügen." };
-    if (!res.ok) return { ok: false, text: "Checko-Server meldet einen Fehler (" + res.status + ")." };
+    if (!res.ok) return { ok: false, text: "TuuDoo-Server meldet einen Fehler (" + res.status + ")." };
     const data = await res.json();
-    return { ok: true, text: data.existing ? "Schon in Checko ✓" : "In Checko gemerkt ✓" };
+    return { ok: true, text: data.existing ? "Schon in TuuDoo ✓" : "In TuuDoo gemerkt ✓" };
   } catch (_) {
     return { ok: false, text: "Server nicht erreichbar – gleich noch einmal versuchen." };
   }
@@ -54,7 +54,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({ id: "checko", title: "In Checko merken", contexts: ["page", "link", "selection"] });
+  chrome.contextMenus.create({ id: "checko", title: "In TuuDoo merken", contexts: ["page", "link", "selection"] });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {

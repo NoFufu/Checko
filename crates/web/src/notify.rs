@@ -1,10 +1,10 @@
 //! Reminders as system notifications.
 //!
 //! Two ways, both use the same tag per reminder so nothing shows twice:
-//! - **In the app:** while Checko is open, a timer checks every 30 s and shows
+//! - **In the app:** while TuuDoo is open, a timer checks every 30 s and shows
 //!   due reminders via the service worker (works on PC and in the open PWA).
 //! - **Push:** when signed in to sync, the browser subscribes to Web Push and
-//!   the server sends reminders even when Checko is closed (iPhone: only for
+//!   the server sends reminders even when TuuDoo is closed (iPhone: only for
 //!   the app on the home screen, iOS 16.4+).
 
 use std::time::Duration;
@@ -177,7 +177,7 @@ pub async fn show(title: &str, body: &str, tag: &str) {
 /// Like `show`, but says which way worked or why it failed (for the test button).
 pub async fn try_show(title: &str, body: &str, tag: &str) -> Result<&'static str, String> {
     if permission() != NotificationPermission::Granted {
-        return Err("Benachrichtigungen sind für Checko in diesem Browser nicht erlaubt.".into());
+        return Err("Benachrichtigungen sind für TuuDoo in diesem Browser nicht erlaubt.".into());
     }
     let opts = NotificationOptions::new();
     opts.set_body(body);
@@ -314,7 +314,7 @@ pub fn mark_done(store: Store, key: &str) {
     dismiss(store, key);
 }
 
-/// "Später": the reminder shows again after `minutes` (while Checko is open).
+/// "Später": the reminder shows again after `minutes` (while TuuDoo is open).
 pub fn snooze(store: Store, key: &str, minutes: i64) {
     snooze_until(store, key, local_now() + chrono::Duration::minutes(minutes));
 }
@@ -399,7 +399,7 @@ fn listen_for_actions(store: Store) {
 /// Start the in-app timer (call once at app start).
 pub fn start(store: Store) {
     listen_for_actions(store);
-    // Reminders that came due while Checko was closed are still shown (as cards)
+    // Reminders that came due while TuuDoo was closed are still shown (as cards)
     // when it opens again – at most the last 12 hours. This is the fallback when
     // the push service is blocked (e.g. company network).
     let from = last_seen()
@@ -451,7 +451,7 @@ struct Subscribe {
     tz: i32,
 }
 
-/// Turn on push (server sends reminders while Checko is closed).
+/// Turn on push (server sends reminders while TuuDoo is closed).
 /// Returns a German error text on failure.
 /// Turn on push. `step` shows what is happening right now (for the button).
 pub async fn enable_push(
@@ -462,10 +462,10 @@ pub async fn enable_push(
     match wait_permission(pending).await {
         NotificationPermission::Granted => {}
         NotificationPermission::Denied => {
-            return Err("Benachrichtigungen sind für Checko blockiert. Bitte in den Browser-/iPhone-Einstellungen für Checko erlauben und noch einmal tippen.".into());
+            return Err("Benachrichtigungen sind für TuuDoo blockiert. Bitte in den Browser-/iPhone-Einstellungen für TuuDoo erlauben und noch einmal tippen.".into());
         }
         _ => {
-            return Err("Die Erlaubnis-Abfrage wurde nicht beantwortet. Auf dem iPhone muss Checko vom Home-Bildschirm gestartet sein; dann noch einmal tippen und „Erlauben“ wählen.".into());
+            return Err("Die Erlaubnis-Abfrage wurde nicht beantwortet. Auf dem iPhone muss TuuDoo vom Home-Bildschirm gestartet sein; dann noch einmal tippen und „Erlauben“ wählen.".into());
         }
     }
     let sync = Sync::get();
@@ -492,7 +492,7 @@ pub async fn enable_push(
     opts.set_user_visible_only(true);
     opts.set_application_server_key(&JsValue::from_str(key.trim()));
     let push = reg.push_manager().map_err(|_| {
-        "Push wird hier nicht unterstützt (iPhone: Checko zum Home-Bildschirm hinzufügen)."
+        "Push wird hier nicht unterstützt (iPhone: TuuDoo zum Home-Bildschirm hinzufügen)."
     })?;
     step("Melde beim Push-Dienst des Browsers an …");
     let sub = match within(
@@ -505,7 +505,7 @@ pub async fn enable_push(
         Ok(sub) => sub,
         Err("timeout") => return Err(
             "Der Push-Dienst des Browsers antwortet nicht – im Firmennetz ist er oft gesperrt. \
-             Erinnerungen kommen trotzdem, solange Checko geöffnet ist. Zu Hause oder am Handy klappt Push meist."
+             Erinnerungen kommen trotzdem, solange TuuDoo geöffnet ist. Zu Hause oder am Handy klappt Push meist."
                 .into(),
         ),
         Err(_) => return Err("Push-Anmeldung abgelehnt (Browser-Einstellungen prüfen).".into()),
@@ -536,9 +536,9 @@ pub async fn server_test() -> Result<String, String> {
 }
 
 /// Test reminder after `secs`: shown by the open app *and* pushed by the server
-/// (same tag, so it appears only once). Tests the real path, also with Checko closed.
+/// (same tag, so it appears only once). Tests the real path, also with TuuDoo closed.
 pub async fn delayed_test(secs: u32) -> String {
-    let title = "Checko-Test";
+    let title = "TuuDoo-Test";
     let body = format!("Test-Erinnerung nach {} Min. – es klappt! 🦎", secs / 60);
     let fire = wasm_bindgen::closure::Closure::once_into_js(move || {
         leptos::task::spawn_local(async move { show(title, &body, "checko-delayed-test").await });
@@ -550,7 +550,7 @@ pub async fn delayed_test(secs: u32) -> String {
         );
     }
     let app = format!(
-        "✓ Checko erinnert in {} Min., solange es geöffnet ist.",
+        "✓ TuuDoo erinnert in {} Min., solange es geöffnet ist.",
         secs / 60
     );
     if Sync::get().config.with_untracked(|c| c.token.is_none()) {

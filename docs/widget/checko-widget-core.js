@@ -1,4 +1,4 @@
-// Checko – Widget-Design für Scriptable (wird vom kleinen Lade-Skript automatisch geholt).
+// TuuDoo – Widget-Design für Scriptable (wird vom kleinen Lade-Skript automatisch geholt).
 // Startbildschirm (klein/mittel/groß) und Sperrbildschirm (rechteckig/rund/eine Zeile).
 // Diese Datei liegt auf GitHub Pages; Änderungen hier kommen ohne neues Kopieren aufs Handy.
 
@@ -52,7 +52,7 @@ if (family.startsWith("accessory")) {
   };
   if (family === "accessoryInline") {
     // one line next to the date above the clock
-    const value = !data ? "Checko offline"
+    const value = !data ? "TuuDoo offline"
       : next ? `✓ ${next.title} · ${next.when}`
       : `✓ ${data.open_today} heute offen`;
     line(w, value, 12);
@@ -130,10 +130,10 @@ function pill(stack, value) {
   text(p, value, 11, { weight: "semibold" });
 }
 
-// ---------- header: checko ✓ · date · 🔥 streak ----------
+// ---------- header: tuudoo ✓ · date · 🔥 streak ----------
 const head = w.addStack();
 head.centerAlignContent();
-text(head, "checko", 16, { weight: "bold" });
+text(head, "tuudoo", 16, { weight: "bold" });
 text(head, " ✓", 16, { color: new Color("#4ade80"), weight: "bold" });
 head.addSpacer();
 if (data) {
@@ -148,7 +148,7 @@ if (!data) {
   w.addSpacer();
   text(w, "Keine Verbindung", 15, { weight: "semibold" });
   w.addSpacer(2);
-  text(w, "Tippen, um Checko zu öffnen", 12, { color: SOFT });
+  text(w, "Tippen, um TuuDoo zu öffnen", 12, { color: SOFT });
   w.addSpacer();
 } else if (family === "small") {
   // ---------- small: big count + two tasks ----------

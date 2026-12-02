@@ -56,7 +56,7 @@ pub fn SettingsPage() -> impl IntoView {
 
             <section class="panel settings-section">
                 <h2 class="section-head"><Icon glyph=Glyph::Calendar size=18 />"Kalender importieren"</h2>
-                <p class="text-sm text-muted">"Outlook-Kalender als .ics-Datei oder Outlook-Datendatei (.pst) hier einfügen – die Datei bleibt auf deinem Gerät. Termine erscheinen im Checko-Kalender."</p>
+                <p class="text-sm text-muted">"Outlook-Kalender als .ics-Datei oder Outlook-Datendatei (.pst) hier einfügen – die Datei bleibt auf deinem Gerät. Termine erscheinen im TuuDoo-Kalender."</p>
                 <crate::components::data_tools::IcsImport />
                 <crate::components::data_tools::ImportList />
             </section>
@@ -172,7 +172,7 @@ pub fn SettingsPage() -> impl IntoView {
     }
 }
 
-/// Browser extension "In Checko merken": one code (server + login) to paste into it.
+/// Browser extension "In TuuDoo merken": one code (server + login) to paste into it.
 #[component]
 fn ExtensionSetup() -> impl IntoView {
     let sync = Sync::get();
@@ -191,10 +191,10 @@ fn ExtensionSetup() -> impl IntoView {
     let zip = format!("{}/checko-erweiterung.zip", crate::BASE);
     view! {
         <section class="panel settings-section">
-            <h2 class="section-head"><Icon glyph=Glyph::Add size=18 />"Erweiterung „In Checko merken“"</h2>
+            <h2 class="section-head"><Icon glyph=Glyph::Add size=18 />"Erweiterung „In TuuDoo merken“"</h2>
             <p class="text-sm text-muted">
                 "Für Chrome und Edge am PC: In Gmail erscheint neben dem Betreff ein Knopf, der aus der Mail eine Aufgabe mit Link macht. "
-                "Auf jeder anderen Seite (auch Outlook im Web) geht es über das Checko-Symbol oder die rechte Maustaste."
+                "Auf jeder anderen Seite (auch Outlook im Web) geht es über das TuuDoo-Symbol oder die rechte Maustaste."
             </p>
             <ol class="widget-steps">
                 <li><a href=zip download>"Erweiterung herunterladen (ZIP)"</a>" und entpacken."</li>
@@ -244,32 +244,32 @@ fn InstallApp() -> impl IntoView {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Als Programm installieren"</h2>
             {if standalone {
-                view! { <p class="text-sm">"Checko läuft schon als eigenes Programm ✓"</p> }.into_any()
+                view! { <p class="text-sm">"TuuDoo läuft schon als eigenes Programm ✓"</p> }.into_any()
             } else if ios {
                 view! {
                     <p class="text-sm text-muted">
                         "iPhone: in Safari unten auf "<b>"Teilen"</b>" tippen, dann "<b>"Zum Home-Bildschirm"</b>". "
-                        "Checko öffnet sich danach wie eine App, ohne Adressleiste."
+                        "TuuDoo öffnet sich danach wie eine App, ohne Adressleiste."
                     </p>
                 }.into_any()
             } else {
                 view! {
                     <p class="text-sm text-muted">
-                        "Am PC (Edge oder Chrome) bekommt Checko ein eigenes Fenster, ein Symbol in der Taskleiste und startet auf Wunsch mit Windows. "
+                        "Am PC (Edge oder Chrome) bekommt TuuDoo ein eigenes Fenster, ein Symbol in der Taskleiste und startet auf Wunsch mit Windows. "
                         "Es braucht keine Installation von Dateien und aktualisiert sich selbst."
                     </p>
                     <Show
                         when=move || offer().is_some()
                         fallback=|| view! {
                             <p class="text-sm text-muted">
-                                "Kein Knopf hier? Dann in der Adressleiste rechts auf das Installieren-Symbol klicken oder im Browser-Menü "<b>"Checko installieren"</b>" wählen. "
-                                "Ist Checko schon installiert, öffnest du es über das Startmenü."
+                                "Kein Knopf hier? Dann in der Adressleiste rechts auf das Installieren-Symbol klicken oder im Browser-Menü "<b>"TuuDoo installieren"</b>" wählen. "
+                                "Ist TuuDoo schon installiert, öffnest du es über das Startmenü."
                             </p>
                         }
                     >
                         <div>
                             <button type="button" class="btn btn-primary" on:click=install disabled=move || installed.get()>
-                                {move || if installed.get() { "Fenster bestätigen …" } else { "Checko installieren" }}
+                                {move || if installed.get() { "Fenster bestätigen …" } else { "TuuDoo installieren" }}
                             </button>
                         </div>
                     </Show>
@@ -319,7 +319,7 @@ fn ServerBackups() -> impl IntoView {
             match sync.restore_backup(b.id).await {
                 Ok(()) => {
                     msg.set(Some(
-                        "Wiederhergestellt ✓ – Checko holt die Daten jetzt.".into(),
+                        "Wiederhergestellt ✓ – TuuDoo holt die Daten jetzt.".into(),
                     ));
                     sync.run(store);
                 }
@@ -380,7 +380,7 @@ fn ServerBackups() -> impl IntoView {
     }
 }
 
-/// Calendar feed: show Checko's appointments in Outlook (subscription link).
+/// Calendar feed: show TuuDoo's appointments in Outlook (subscription link).
 #[component]
 fn OutlookFeed() -> impl IntoView {
     let sync = Sync::get();
@@ -426,7 +426,7 @@ fn OutlookFeed() -> impl IntoView {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Calendar size=18 />"In Outlook anzeigen"</h2>
             <p class="text-sm text-muted">
-                "Deine Checko-Termine als Kalender-Abo – Outlook holt Änderungen von selbst (je nach Outlook alle paar Stunden). "
+                "Deine TuuDoo-Termine als Kalender-Abo – Outlook holt Änderungen von selbst (je nach Outlook alle paar Stunden). "
                 "Aus Outlook importierte Termine sind nicht dabei, damit nichts doppelt erscheint."
             </p>
             <Show
@@ -446,9 +446,9 @@ fn OutlookFeed() -> impl IntoView {
                     <button type="button" class="btn btn-outline" disabled=move || busy.get() on:click=reset>"Neuen Link erstellen"</button>
                 </div>
                 <ol class="widget-steps">
-                    <li><b>"Outlook im Web / neues Outlook:"</b>" Kalender → "<b>"Kalender hinzufügen"</b>" → "<b>"Aus dem Internet abonnieren"</b>" → Link einfügen, Name „Checko“ → Importieren."</li>
+                    <li><b>"Outlook im Web / neues Outlook:"</b>" Kalender → "<b>"Kalender hinzufügen"</b>" → "<b>"Aus dem Internet abonnieren"</b>" → Link einfügen, Name „TuuDoo“ → Importieren."</li>
                     <li><b>"Klassisches Outlook:"</b>" Kalender → "<b>"Kalender hinzufügen"</b>" → "<b>"Aus dem Internet …"</b>" → Link einfügen → Ja."</li>
-                    <li>"Geht das in der Firma nicht, blockiert die IT externe Kalender – dann bleibt nur Checko im Browser."</li>
+                    <li>"Geht das in der Firma nicht, blockiert die IT externe Kalender – dann bleibt nur TuuDoo im Browser."</li>
                 </ol>
                 <p class="text-sm text-muted">"Wer den Link hat, sieht deine Termine – nicht weitergeben."</p>
             </Show>
@@ -491,9 +491,9 @@ fn WidgetSetup() -> impl IntoView {
             <ol class="widget-steps">
                 <li>"Die kostenlose App "<b>"Scriptable"</b>" aus dem App Store laden."</li>
                 <li>"Hier auf "<b>"„Widget-Skript kopieren“"</b>" tippen."</li>
-                <li>"In Scriptable oben rechts "<b>"+"</b>" → Text einfügen → oben den Namen "<b>"Checko"</b>" geben → Fertig. Hast du schon ein Checko-Skript: dessen Text komplett ersetzen (einmalig)."</li>
-                <li><b>"Startbildschirm:"</b>" lange drücken → "<b>"+"</b>" → "<b>"Scriptable"</b>" → Größe wählen → Widget antippen → bei "<b>"Script"</b>" „Checko“ wählen."</li>
-                <li><b>"Sperrbildschirm:"</b>" Sperrbildschirm lange drücken → "<b>"Anpassen"</b>" → Sperrbildschirm → Widget-Feld antippen → "<b>"Scriptable"</b>" → das breite Feld wählen → antippen → „Checko“ wählen."</li>
+                <li>"In Scriptable oben rechts "<b>"+"</b>" → Text einfügen → oben den Namen "<b>"TuuDoo"</b>" geben → Fertig. Hast du schon ein TuuDoo-Skript: dessen Text komplett ersetzen (einmalig)."</li>
+                <li><b>"Startbildschirm:"</b>" lange drücken → "<b>"+"</b>" → "<b>"Scriptable"</b>" → Größe wählen → Widget antippen → bei "<b>"Script"</b>" „TuuDoo“ wählen."</li>
+                <li><b>"Sperrbildschirm:"</b>" Sperrbildschirm lange drücken → "<b>"Anpassen"</b>" → Sperrbildschirm → Widget-Feld antippen → "<b>"Scriptable"</b>" → das breite Feld wählen → antippen → „TuuDoo“ wählen."</li>
             </ol>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="btn btn-primary" on:click=copy>
@@ -538,7 +538,7 @@ fn NotifySetup() -> impl IntoView {
     let test = move |_| {
         leptos::task::spawn_local(async move {
             let r = crate::notify::try_show(
-                "Checko",
+                "TuuDoo",
                 "So sehen deine Erinnerungen aus. 🦎",
                 "checko-test",
             )
@@ -556,7 +556,7 @@ fn NotifySetup() -> impl IntoView {
     let ios_tab = crate::notify::ios_tab();
     let delayed = move |secs: u32| {
         msg.set(Some(format!(
-            "✓ Checko erinnert in {} Min., solange es geöffnet ist.\nServer wird gefragt …",
+            "✓ TuuDoo erinnert in {} Min., solange es geöffnet ist.\nServer wird gefragt …",
             secs / 60
         )));
         leptos::task::spawn_local(async move {
@@ -578,13 +578,13 @@ fn NotifySetup() -> impl IntoView {
     };
     let status = move || {
         if ios_tab {
-            return "Im Safari-Tab erlaubt das iPhone keine Benachrichtigungen. So geht's: unten auf Teilen (□↑) → „Zum Home-Bildschirm“ → Checko über das neue Symbol öffnen und hier auf „Erinnerungen aktivieren“ tippen.";
+            return "Im Safari-Tab erlaubt das iPhone keine Benachrichtigungen. So geht's: unten auf Teilen (□↑) → „Zum Home-Bildschirm“ → TuuDoo über das neue Symbol öffnen und hier auf „Erinnerungen aktivieren“ tippen.";
         }
         match (perm.get(), push.get(), signed_in()) {
-        (P::Granted, true, _) => "An – auch wenn Checko geschlossen ist.",
-        (P::Granted, false, true) => "An, solange Checko geöffnet ist. Tippe auf „Aktivieren“ für Erinnerungen bei geschlossener App.",
-        (P::Granted, false, false) => "An, solange Checko geöffnet ist. Mit Sync-Konto kommen sie auch bei geschlossener App.",
-        (P::Denied, _, _) => "Blockiert – in den Browser- bzw. iPhone-Einstellungen für Checko erlauben.",
+        (P::Granted, true, _) => "An – auch wenn TuuDoo geschlossen ist.",
+        (P::Granted, false, true) => "An, solange TuuDoo geöffnet ist. Tippe auf „Aktivieren“ für Erinnerungen bei geschlossener App.",
+        (P::Granted, false, false) => "An, solange TuuDoo geöffnet ist. Mit Sync-Konto kommen sie auch bei geschlossener App.",
+        (P::Denied, _, _) => "Blockiert – in den Browser- bzw. iPhone-Einstellungen für TuuDoo erlauben.",
         _ => "Noch aus.",
     }
     };
@@ -592,8 +592,8 @@ fn NotifySetup() -> impl IntoView {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Bell size=18 />"Erinnerungen"</h2>
             <p class="text-sm text-muted">
-                "Bei Terminen und Aufgaben unter „Erinnerung“ einstellen, wann Checko Bescheid gibt (z. B. 15 Min. vorher). "
-                "Auf dem iPhone funktioniert das nur mit Checko auf dem Home-Bildschirm (Teilen → Zum Home-Bildschirm)."
+                "Bei Terminen und Aufgaben unter „Erinnerung“ einstellen, wann TuuDoo Bescheid gibt (z. B. 15 Min. vorher). "
+                "Auf dem iPhone funktioniert das nur mit TuuDoo auf dem Home-Bildschirm (Teilen → Zum Home-Bildschirm)."
             </p>
             <p class="notify-status" class:on=move || perm.get() == P::Granted>{status}</p>
             <div class="flex flex-wrap items-center gap-2">
@@ -616,8 +616,8 @@ fn NotifySetup() -> impl IntoView {
             {move || msg.get().map(|m| view! { <p class="text-sm mt-2 notify-msg">{m}</p> })}
             <p class="text-sm text-muted mt-2">
                 "Kommt der Test am Arbeits-PC nicht an, sperrt vermutlich die Firma den Push-Dienst des Browsers. "
-                "Dann gilt: Ist Checko offen, erscheinen Erinnerungen wie gewohnt, und was zwischendurch fällig wurde (bis 12 Stunden), "
-                "zeigt Checko beim nächsten Öffnen als Karte. Die Erinnerungen stehen außerdem im Outlook-Abo (siehe „In Outlook anzeigen“)."
+                "Dann gilt: Ist TuuDoo offen, erscheinen Erinnerungen wie gewohnt, und was zwischendurch fällig wurde (bis 12 Stunden), "
+                "zeigt TuuDoo beim nächsten Öffnen als Karte. Die Erinnerungen stehen außerdem im Outlook-Abo (siehe „In Outlook anzeigen“)."
             </p>
         </section>
     }

@@ -1,4 +1,4 @@
-//! Alert Dialog nach Rust/UI, an Checko angepasst: Bestätigung vor dem Löschen.
+//! Alert Dialog nach Rust/UI, an TuuDoo angepasst: Bestätigung vor dem Löschen.
 //! `role="alertdialog"`, Fokus startet auf „Abbrechen“, Tab bleibt im Dialog,
 //! Escape bricht ab.
 

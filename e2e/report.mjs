@@ -57,8 +57,8 @@ export async function buildReport(dir = join(ROOT, 'checkup-report')) {
   const rated = Object.values(cats).filter((c) => c.score != null);
   const total = rated.length ? clamp(rated.reduce((s, c) => s + c.score, 0) / rated.length) : 0;
   const g = grade(total);
-  const logo = existsSync(join(ROOT, 'assets/brand/logo-light.webp'))
-    ? `data:image/webp;base64,${(await readFile(join(ROOT, 'assets/brand/logo-light.webp'))).toString('base64')}` : '';
+  const logo = existsSync(join(ROOT, 'assets/brand/tuudoo-light.svg'))
+    ? `data:image/svg+xml;base64,${(await readFile(join(ROOT, 'assets/brand/tuudoo-light.svg'))).toString('base64')}` : '';
   const img = async (f) => `data:image/jpeg;base64,${(await readFile(join(dir, f))).toString('base64')}`;
   const date = new Date(r.meta?.date || Date.now()).toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' });
   const color = (s) => (s == null ? 'var(--muted)' : s >= 81 ? 'var(--good)' : s >= 50 ? 'var(--warn)' : 'var(--bad)');
@@ -116,7 +116,7 @@ export async function buildReport(dir = join(ROOT, 'checkup-report')) {
   const p = r.perf || {};
   const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Checko Bewertungsbogen</title>
+<title>TuuDoo Bewertungsbogen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f6f5f8;--card:#fff;--text:#251e2e;--muted:#6b6475;--line:#e8e4ee;--good:#1fa463;--warn:#e6a10b;--bad:#e5484d;--lav:#a48cd9;--peach:#f4a587;--soft:#f3f0f7}
@@ -164,7 +164,7 @@ footer{margin-top:40px;font-size:12px;color:var(--muted);text-align:center}
 @media print{body{background:#fff}.hero{box-shadow:none}.gallery-pc{grid-template-columns:1fr 1fr}}
 </style></head><body><div class="wrap">
 <section class="hero">
-  <div>${logo ? `<span class="logo"><img src="${logo}" alt="checko"></span>` : ''}
+  <div>${logo ? `<span class="logo"><img src="${logo}" alt="TuuDoo"></span>` : ''}
     <p class="kicker">Check-up · Bewertungsbogen</p>
     <h1>Gesamtnote ${g.n} – ${esc(g.label)}</h1>
     <p class="meta">${esc(date)} · Version ${esc(r.meta?.commit)} · ${(r.flows || []).length} Abläufe · ${(r.pages || []).length} Ansichten geprüft</p>
@@ -196,7 +196,7 @@ ${(r.consoleErrors || []).length ? `<h2>Konsolenfehler</h2><ul class="a11y">${[.
 
 <h2>Ansichten</h2>
 ${gallery}
-<footer>Automatisch erstellt mit <code>npm run checkup</code>${review ? ' · Einschätzung von Claude' : ''} · Checko</footer>
+<footer>Automatisch erstellt mit <code>npm run checkup</code>${review ? ' · Einschätzung von Claude' : ''} · TuuDoo</footer>
 </div></body></html>`;
   const out = join(dir, 'index.html');
   await writeFile(out, html);

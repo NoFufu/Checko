@@ -1,4 +1,4 @@
-//! Sync with the Checko server (PC ↔ phone).
+//! Sync with the TuuDoo server (PC ↔ phone).
 //!
 //! Local-first: everything is saved in the browser first. When signed in,
 //! changes since the last push are sent to the server and everything newer

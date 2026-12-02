@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Checko – In Checko merken",
+  "name": "TuuDoo – In TuuDoo merken",
   "version": "1.0.0",
-  "description": "Legt aus einer Mail (Gmail, Outlook im Web) oder jeder anderen Seite mit einem Klick eine Aufgabe in Checko an.",
+  "description": "Legt aus einer Mail (Gmail, Outlook im Web) oder jeder anderen Seite mit einem Klick eine Aufgabe in TuuDoo an.",
   "icons": { "128": "icon-192.png" },
-  "action": { "default_title": "In Checko merken" },
+  "action": { "default_title": "In TuuDoo merken" },
   "background": { "service_worker": "background.js" },
   "options_page": "options.html",
   "permissions": ["activeTab", "contextMenus", "storage", "scripting"],
