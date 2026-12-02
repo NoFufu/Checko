@@ -368,6 +368,7 @@ async fn inbox(
     let now = Utc::now();
     let mut task = checko_core::Task::new(title, now);
     let note: String = req.note.trim().chars().take(2000).collect();
+    task.tags = vec![checko_core::MAIL_TAG.to_string()];
     task.notes = [note.as_str(), url.as_str()]
         .iter()
         .filter(|p| !p.is_empty())

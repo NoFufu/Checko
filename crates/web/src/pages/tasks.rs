@@ -97,6 +97,7 @@ pub fn TasksPage() -> impl IntoView {
             .into_iter()
             .filter(|t| {
                 view_tab.get() == View::Trash
+                    || (view_tab.get() == View::Done && t.is_mail())
                     || (store.in_space(t) && store.matches(t, a.as_deref()))
             })
             .cloned()
@@ -104,6 +105,20 @@ pub fn TasksPage() -> impl IntoView {
             items
         })
     };
+
+    // saved from mails (browser extension): own list, any Bereich
+    let mails = move || {
+        store.tasks.with(|ts| {
+            let mut v: Vec<Task> = open_tasks(ts, None)
+                .into_iter()
+                .filter(|t| t.is_mail())
+                .cloned()
+                .collect();
+            v.sort_by_key(|t| std::cmp::Reverse(t.meta.created_at));
+            v
+        })
+    };
+    let has_mail = move || view_tab.get() == View::Open && !mails().is_empty();
 
     let appointments = move || {
         let a = area.get();
@@ -181,7 +196,7 @@ pub fn TasksPage() -> impl IntoView {
             </div>
 
             <Show when=move || view_tab.get() == View::Open>
-                <div class="task-columns">
+                <div class="task-columns" class:split=has_mail>
                     <div class="task-col">
                         <Grouped
                             items=Signal::derive(list)
@@ -189,6 +204,20 @@ pub fn TasksPage() -> impl IntoView {
                             empty="Nichts offen. Füge oben etwas hinzu!"
                         />
                     </div>
+                    <Show when=has_mail>
+                        <div class="task-col mail-col">
+                            <h2 class="list-heading list-heading-main">
+                                <Icon glyph=Glyph::Notes size=16 />
+                                "Gekennzeichnete Mails"
+                                <span class="count">{move || mails().len()}</span>
+                            </h2>
+                            <Grouped
+                                items=Signal::derive(mails)
+                                sortable=false
+                                empty=""
+                            />
+                        </div>
+                    </Show>
                 </div>
                 <div class="task-col appt-below">
                     <h2 class="list-heading list-heading-main">
