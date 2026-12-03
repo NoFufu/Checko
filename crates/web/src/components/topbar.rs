@@ -14,7 +14,7 @@ pub fn Topbar() -> impl IntoView {
                     <a href=format!("{}/einstellungen", crate::BASE) class="btn-icon" aria-label="Einstellungen" title="Einstellungen">
                         <Icon glyph=Glyph::Settings size=18 />
                     </a>
-    <a href=format!("{}/einstellungen", crate::BASE) class="btn-icon" aria-label="Erinnerungen einstellen" title="Erinnerungen">
+    <a href=format!("{}/einstellungen?tab=erinnerungen", crate::BASE) class="btn-icon" aria-label="Erinnerungen einstellen" title="Erinnerungen">
                         <Icon glyph=Glyph::Bell size=18 />
                     </a>
                     <button

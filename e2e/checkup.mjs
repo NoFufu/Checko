@@ -455,7 +455,7 @@ async function main() {
     });
 
     await flow('Kategorie umbenennen, Emoji ändern und Fokus-Modus', async () => {
-      await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400);
+      await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400); await page.locator('.settings-tabs .segment', { hasText: 'Bereiche' }).click();
       await page.waitForTimeout(400);
       const name = page.locator('.cat-name-input[id="cat-Privat"]');
       await name.fill('Zuhause');
@@ -468,11 +468,12 @@ async function main() {
       await row.locator('.color-pick').nth(1).click();
       await row.locator('.style-pop button', { hasText: 'Fertig' }).click();
       await page.locator('.folder-link', { hasText: 'Zuhause' }).locator('.cat-icon', { hasText: '🏡' }).waitFor();
+      await page.locator('.settings-tabs .segment', { hasText: 'Darstellung' }).click();
       await page.locator('label.switch').click();
       await nav(page, 'Heute');
       await page.waitForTimeout(400);
       expect(!(await page.locator('.xp-strip').count()), 'Level trotz Fokus-Modus sichtbar');
-      await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400);
+      await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400); await page.locator('.settings-tabs .segment', { hasText: 'Darstellung' }).click();
       await page.locator('label.switch').click();
       await nav(page, 'Heute');
       await page.locator('.xp-strip').waitFor();
@@ -517,6 +518,7 @@ async function main() {
     await flow('Kategorie per Ziehen in Überkategorie und wieder heraus', async () => {
       await dismissPopups(page);
       await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(300);
+      await page.locator('.settings-tabs .segment', { hasText: 'Bereiche' }).click();
       await page.locator('input[aria-label="Neue Überkategorie"]').fill('Checkup-Gruppe'); await page.keyboard.press('Enter');
       await page.locator('.folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.cat-group-link', { hasText: 'Checkup-Gruppe' }));
       await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).waitFor({ timeout: 3000 });
