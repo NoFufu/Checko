@@ -1883,3 +1883,11 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .settings-advanced[open] { display: flex; flex-direction: column; }
 .settings-advanced .settings-section + .settings-section { margin-top: 1rem; }
 @media (max-width: 639px) { .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; } .settings-tabs .segment { white-space: normal; text-align: center; } }
+
+/* Ionicons statt System-Emojis */
+.ion { width: 1em; height: 1em; display: block; flex: none; }
+.cat-icon .ion, .area-icon .ion, .style-btn .ion { margin: auto; }
+.emoji-pick { display: grid; place-items: center; color: var(--text); }
+.emoji-pick .ion { font-size: 1.35rem; }
+.emoji-grid { grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr)); max-height: 14rem; overflow-y: auto; }
+.emoji-pick[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 25%, transparent); }
