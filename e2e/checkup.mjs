@@ -499,7 +499,7 @@ async function main() {
       await form.locator('input[aria-label="Von"]').fill('10:00');
       await form.locator('input[aria-label="Bis"]').fill('11:00');
       await form.locator('button[type=submit]').click();
-      await page.locator('.segment', { hasText: 'Woche' }).click();
+      await page.locator('select[aria-label="Ansicht"]').selectOption('week');
       const block = page.locator('.tl-block', { hasText: 'Zeitraster-Test' });
       await block.waitFor({ timeout: 3000 });
       const box = await block.boundingBox();
@@ -509,9 +509,9 @@ async function main() {
       await page.waitForTimeout(300);
       const ev = await page.evaluate(() => JSON.parse(localStorage.getItem('checko.events.v1') || '[]').find((e) => e.title === 'Zeitraster-Test'));
       expect(ev?.start?.startsWith('12:00') && ev?.end?.startsWith('13:00'), `Termin nicht verschoben (${ev?.start}–${ev?.end})`);
-      await page.locator('.segment', { hasText: 'Tag' }).click();
+      await page.locator('select[aria-label="Ansicht"]').selectOption('day');
       await page.locator('.tl-block', { hasText: 'Zeitraster-Test' }).waitFor({ timeout: 3000 });
-      await page.locator('.segment', { hasText: 'Monat' }).click();
+      await page.locator('select[aria-label="Ansicht"]').selectOption('month');
     });
 
     await flow('Kategorie per Ziehen in Überkategorie und wieder heraus', async () => {

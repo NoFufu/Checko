@@ -203,16 +203,34 @@ pub fn CalendarPage() -> impl IntoView {
                     <p class="text-muted">"Termine und fällige Aufgaben. Einträge lassen sich auf einen anderen Tag ziehen."</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="segmented" role="tablist" aria-label="Ansicht">
-                        {[(View::Month, "Monat"), (View::Week, "Woche"), (View::Day, "Tag"), (View::Agenda, "Agenda")].into_iter().map(|(v, label)| view! {
-                            <button type="button" role="tab" aria-selected=move || (view_mode.get() == v).to_string() class="segment" class:active=move || view_mode.get() == v on:click=move |_| set_view(v)>{label}</button>
-                        }).collect_view()}
-                    </div>
+                    <label class="field view-select">
+                        <span class="sr-only">"Ansicht"</span>
+                        <select
+                            aria-label="Ansicht"
+                            on:change=move |e| set_view(match event_target_value(&e).as_str() {
+                                "week" => View::Week,
+                                "day" => View::Day,
+                                "agenda" => View::Agenda,
+                                _ => View::Month,
+                            })
+                            prop:value=move || match view_mode.get() {
+                                View::Week => "week",
+                                View::Day => "day",
+                                View::Agenda => "agenda",
+                                _ => "month",
+                            }
+                        >
+                            <option value="month">"Monat"</option>
+                            <option value="week">"Woche"</option>
+                            <option value="day">"Tag"</option>
+                            <option value="agenda">"Agenda"</option>
+                        </select>
+                    </label>
                     <div class="segmented" role="group" aria-label="Bereiche anzeigen">
                         <button type="button" class="segment" class:active=move || both.0.get()
                             aria-pressed=move || both.0.get().to_string()
                             title="Privat und Arbeit gleichzeitig zeigen"
-                            on:click=move |_| both.0.update(|b| *b = !*b)>"Privat + Arbeit"</button>
+                            on:click=move |_| both.0.update(|b| *b = !*b)><span class="both-long">"Privat + Arbeit"</span><span class="both-short">"Beide"</span></button>
                     </div>
                     <button type="button" class="btn-icon" aria-label=move || format!("Vorheriger {}", unit()) on:click=move |_| step(-1)>
                         <Icon glyph=Glyph::ChevronLeft size=18 />

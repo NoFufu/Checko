@@ -1943,3 +1943,22 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .emoji-pick .ion { font-size: 1.35rem; }
 .emoji-grid { grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr)); max-height: 14rem; overflow-y: auto; }
 .emoji-pick[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+
+/* ---------- Gleichmäßige Abstände (Dez. 2026) ---------- */
+@media (min-width: 701px) { .hero + .dash-grid { margin-top: 1.25rem; } }
+.dash-grid .section-head, .dash-grid .section-head:first-child { margin-top: 0; }
+.dash-grid .dash-main > .panel + .section-head, .dash-grid .dash-side > .panel + .play-zone { margin-top: 1rem; }
+.dash-grid .dash-side .play-zone { margin-top: 1rem; }
+.dash-grid .dash-side > .section-head:first-child + .panel + .play-zone { margin-top: 1rem; }
+/* Aufgaben: Abschnitt (Termine, Mails) als kleine Überschrift, gleiche Kante wie die Kategorien darunter */
+.list-heading-main { margin-top: 1.4rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); gap: 0.55rem; }
+.list-heading-main > .checko-icon { margin-inline: 0.45rem; color: var(--icon-accent); }
+.list-heading-main .count { letter-spacing: 0; }
+.list-heading-main + .cat-group > .list-heading, .mail-head + .cat-group > .list-heading, .mail-head + .panel { margin-top: 0.6rem; }
+.mail-head { margin-top: 1.4rem; }
+.mail-head .list-heading-main { margin: 0; }
+.task-col.side-col > .list-heading-main:first-child { margin-top: 0; }
+/* Kalender: Ansicht als Auswahlfeld */
+.view-select select { padding-block: 0.45rem; font-weight: 600; min-width: 7rem; }
+.both-short { display: none; }
+@media (max-width: 700px) { .both-long { display: none; } .both-short { display: inline; } .view-select select { min-width: 0; } }
