@@ -13,7 +13,15 @@ impl Note {
             body_md: String::new(),
             pinned: false,
             tags: Vec::new(),
+            space: None,
         }
+    }
+
+    /// Visible in the given Bereich? Notes without a Bereich show everywhere.
+    pub fn in_space(&self, space: &str) -> bool {
+        self.space
+            .as_deref()
+            .is_none_or(|s| s.eq_ignore_ascii_case(space))
     }
 
     /// Title, or the first line of the body, or "Neue Notiz".

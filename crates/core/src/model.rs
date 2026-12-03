@@ -157,6 +157,9 @@ pub struct Note {
     pub body_md: String,
     pub pinned: bool,
     pub tags: Vec<String>,
+    /// Bereich (Privat/Arbeit); `None` = in allen Bereichen sichtbar.
+    #[serde(default)]
+    pub space: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
