@@ -23,6 +23,20 @@ Am Handy:
 - **Erinnerungen** mit Push (iPhone), Sync, Server‑Backup, Offline‑Betrieb.
 - **Design:** TuuDoo‑Farben, Hell/Dunkel, Schriftgröße einstellbar.
 
+## TuuDoo am Desktop
+
+![TuuDoo: Tagesübersicht mit Aufgaben, Terminen und Fortschritt](docs/screenshots/desktop/01-heute.png)
+
+| Ansicht | Screenshot |
+| --- | --- |
+| Aufgaben | [Aufgabenliste](docs/screenshots/desktop/02-aufgaben.png) |
+| Kalender | [Monat](docs/screenshots/desktop/03-kalender-monat.png) · [Woche](docs/screenshots/desktop/07-kalender-woche.png) · [Tag](docs/screenshots/desktop/08-kalender-tag.png) · [Agenda](docs/screenshots/desktop/09-kalender-agenda.png) |
+| Notizen | [Notizen](docs/screenshots/desktop/04-notizen.png) |
+| Einkauf | [Einkaufsliste](docs/screenshots/desktop/05-einkauf-liste.png) · [Verlauf](docs/screenshots/desktop/06-einkauf-verlauf.png) |
+| Arbeit | [Tagesübersicht](docs/screenshots/desktop/12-heute-arbeit.png) · [Technik-Protokoll](docs/screenshots/desktop/13-technik.png) |
+| Einstellungen | [Darstellung](docs/screenshots/desktop/14-einstellungen.png) · [Bereiche & Kategorien](docs/screenshots/desktop/18-einstellungen-bereiche.png) · [Erinnerungen & Kalender](docs/screenshots/desktop/19-einstellungen-erinnerungen.png) · [Konto & Daten](docs/screenshots/desktop/20-einstellungen-konto.png) |
+| Weitere Ansichten | [Schnelleingabe](docs/screenshots/desktop/10-schnelleingabe.png) · [Erfolge](docs/screenshots/desktop/11-erfolge.png) · [Dunkelmodus](docs/screenshots/desktop/16-heute-privat-dunkel.png) |
+
 ## Starten
 
 Einmalig einrichten:
