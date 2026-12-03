@@ -161,15 +161,14 @@ pub fn TodayPage() -> impl IntoView {
 
                 <aside class="dash-side">
                     <Soon />
+                    <Show when=move || !store.focus()>
+                        <section class="play-zone" aria-label="Fortschritt">
+                            <SectionHead icon=Glyph::Streak title="Fortschritt" />
+                            <ProgressCard />
+                        </section>
+                    </Show>
                 </aside>
             </div>
-
-            <Show when=move || !store.focus()>
-                <section class="play-zone" aria-label="Fortschritt">
-                    <SectionHead icon=Glyph::Streak title="Fortschritt" />
-                    <ProgressCard />
-                </section>
-            </Show>
         </div>
     }
 }
@@ -298,7 +297,7 @@ fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
     let time = item
         .start
         .map(|t| t.format("%H:%M").to_string())
-        .unwrap_or_else(|| "Ganzer Tag".into());
+        .unwrap_or_else(|| "ganztägig".into());
     view! {
         <li class="task-row appt event-row" class:done=done on:click=move |_| store.event_detail.set(Some(id))>
             <button
@@ -315,13 +314,13 @@ fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
                     <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
             </button>
-            <span class="appt-time urgency-4">
-                <span class="appt-clock">{time}</span>
-                <span class="appt-day">"Heute"</span>
-            </span>
             <div class="task-body">
                 <button type="button" class="task-title event-title" title="Termin öffnen">{item.title.clone()}</button>
                 <div class="task-meta">
+                    <span class="meta-item appt-time">
+                        <Icon glyph=Glyph::Calendar size=13 />
+                        <span class="appt-clock">{time}</span>
+                    </span>
                     {item.repeats.then(|| view! { <span class="meta-item" title="Wiederholt sich"><Icon glyph=Glyph::Repeat size=13 /></span> })}
                     {item.remind.is_some().then(|| view! { <span class="meta-item" title="Erinnerung an"><Icon glyph=Glyph::Bell size=13 /></span> })}
                     {item.category.clone().map(|c| view! { <crate::components::task_item::CategoryChip name=c /> })}

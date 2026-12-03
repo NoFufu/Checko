@@ -119,7 +119,7 @@ pub fn ToggleGroupItem(
     let width = if is_vertical { "w-full" } else { "" };
 
     let merged_class = tw_merge!(
-        "inline-flex flex-1 gap-2 justify-center items-center px-2 min-w-0 h-9 text-sm font-medium whitespace-nowrap bg-transparent shadow-none outline-none focus:z-10 focus-visible:z-10 disabled:opacity-50 disabled:pointer-events-none data-[state=on]:bg-[var(--icon-accent)] data-[state=on]:text-white! data-[state=on]:border-transparent [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 transition-[color,box-shadow] shrink-0 hover:bg-[var(--panel-soft)] focus-visible:ring-2 focus-visible:ring-[var(--icon-accent)] text-[var(--text)] border-[var(--border)]",
+        "inline-flex flex-1 gap-2 justify-center items-center px-2 min-w-0 h-9 text-sm font-medium whitespace-nowrap bg-transparent shadow-none outline-none focus:z-10 focus-visible:z-10 disabled:opacity-50 disabled:pointer-events-none data-[state=on]:bg-[var(--icon-accent)] data-[state=on]:text-[var(--on-accent)]! data-[state=on]:border-transparent [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 transition-[color,box-shadow] shrink-0 hover:bg-[var(--panel-soft)] focus-visible:ring-2 focus-visible:ring-[var(--icon-accent)] text-[var(--text)] border-[var(--border)]",
         rounded,
         border,
         width,

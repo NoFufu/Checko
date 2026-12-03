@@ -25,6 +25,7 @@ pub fn TimeGrid(
     on_pick_day: Callback<NaiveDate>,
 ) -> impl IntoView {
     let store = Store::get();
+    let both = expect_context::<super::calendar::CalBoth>();
     let dragging = RwSignal::new(false);
     let scroll = NodeRef::<leptos::html::Div>::new();
 
@@ -35,7 +36,7 @@ pub fn TimeGrid(
             store.tasks.with(|t| {
                 items_between(e, t, from, to)
                     .into_iter()
-                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .filter(|i| both.allows(store, i.category.as_deref()))
                     .collect::<Vec<_>>()
             })
         })

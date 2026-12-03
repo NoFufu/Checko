@@ -57,6 +57,9 @@ pub fn TaskItem(
     task: Task,
     #[prop(optional)] trash: bool,
     #[prop(optional)] sortable: bool,
+    /// Categories not shown as a chip (the list heading already names them).
+    #[prop(optional)]
+    hide_cats: Vec<String>,
 ) -> impl IntoView {
     let store = Store::get();
     let id = task.meta.id;
@@ -84,7 +87,7 @@ pub fn TaskItem(
         let time = task
             .due_time
             .map(|t| t.format("%H:%M").to_string())
-            .unwrap_or_else(|| "Ganzer Tag".into());
+            .unwrap_or_else(|| "ganztägig".into());
         let day = task.due.map(|d| due_label(d, today)).unwrap_or_default();
         (time, day)
     });
@@ -95,7 +98,12 @@ pub fn TaskItem(
         }
         label
     });
-    let categories: Vec<String> = task.categories().into_iter().map(str::to_string).collect();
+    let categories: Vec<String> = task
+        .categories()
+        .into_iter()
+        .filter(|c| !hide_cats.iter().any(|h| h.eq_ignore_ascii_case(c)))
+        .map(str::to_string)
+        .collect();
     let (steps_done, steps_total) = task.step_progress();
     let has_notes = !task.notes.trim().is_empty();
     let repeat = task.recurrence.map(|r| r.label());
@@ -146,12 +154,6 @@ pub fn TaskItem(
                 </button>
             })}
 
-            {appt_time.map(|(time, day)| view! {
-                <span class=format!("appt-time {}", priority_class(priority).replace("urgency ", "")) class:overdue=overdue>
-                    <span class="appt-clock">{time}</span>
-                    <span class="appt-day">{day}</span>
-                </span>
-            })}
             <div class="task-body">
                 <button
                     type="button"
@@ -162,6 +164,12 @@ pub fn TaskItem(
                     {title}
                 </button>
                 <div class="task-meta">
+                    {appt_time.map(|(time, day)| view! {
+                        <span class="meta-item appt-time" class:overdue=overdue>
+                            <Icon glyph=Glyph::Calendar size=13 />
+                            <span class="appt-clock">{format!("{day} · {time}")}</span>
+                        </span>
+                    })}
                     {due.map(|d| view! {
                         <span class="meta-item" class:overdue=overdue>
                             <Icon glyph=Glyph::Calendar size=13 />
