@@ -1,4 +1,5 @@
 mod components;
+mod ionicons;
 mod notify;
 mod pages;
 mod store;

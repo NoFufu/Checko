@@ -41,11 +41,6 @@ pub fn CategoryManager() -> impl IntoView {
     }
 }
 
-const EMOJIS: [&str; 48] = [
-    "🏠", "💼", "🛁", "🍳", "🛋️", "🌿", "🧹", "🔧", "🛒", "🎁", "❤️", "🩺", "💊", "🏃", "🚗", "✈️",
-    "📚", "💡", "💶", "📅", "📌", "⭐", "🔥", "✅", "📁", "📝", "📞", "✉️", "🔒", "🖥️", "🏢", "👥",
-    "🎓", "🎵", "🎮", "📷", "🐾", "👶", "🍀", "☀️", "🌙", "⚽", "🎨", "🧺", "🪴", "🧾", "🗓️", "🏷️",
-];
 const COLORS: [&str; 10] = [
     "#65a982", "#a48cd9", "#f4a587", "#6fa8dc", "#e6a23c", "#d17fb0", "#5bb5a2", "#c9a227",
     "#e06c75", "#8e9aaf",
@@ -75,7 +70,27 @@ pub fn StylePicker(name: String) -> impl IntoView {
     }
 }
 
-/// Emoji grid, own emoji, colours and "Standard"/"Fertig" – used by the
+/// Grid of Ionicons; `current` is the stored value (`i:<key>`, old emoji or text).
+#[component]
+pub fn IconGrid(#[prop(into)] current: Signal<String>, on_pick: Callback<String>) -> impl IntoView {
+    view! {
+        <div class="emoji-grid">
+            {crate::ionicons::ICONS.iter().map(|&(key, _, _, legacy)| {
+                let value = format!("i:{key}");
+                let v2 = value.clone();
+                view! {
+                    <button type="button" class="emoji-pick" aria-label=format!("Symbol {key}")
+                        aria-pressed=move || { let c = current.get(); (c == v2 || legacy.contains(&c.as_str())).to_string() }
+                        on:click=move |_| on_pick.run(value.clone())>
+                        {crate::ui::render_icon(&format!("i:{key}"))}
+                    </button>
+                }
+            }).collect_view()}
+        </div>
+    }
+}
+
+/// Icon grid, colours and "Standard"/"Fertig" – used by the
 /// picker in the settings and by the sidebar menu.
 #[component]
 pub fn StyleGrid(name: String, on_done: Callback<()>) -> impl IntoView {
@@ -97,19 +112,13 @@ pub fn StyleGrid(name: String, on_done: Callback<()>) -> impl IntoView {
         let c = c.filter(|c| *c != hex_for(default_area_color(&n2)));
         store.set_category_style(&n2, style2().emoji, c);
     };
-    let own = RwSignal::new(String::new());
     view! {
         <p class="style-pop-head">"Symbol"</p>
-        <div class="emoji-grid">
-            {EMOJIS.iter().map(|&e| {
-                let set = set_emoji.clone();
-                view! { <button type="button" class="emoji-pick" aria-label=format!("Symbol {e}") on:click=move |_| set(Some(e.to_string()))>{e}</button> }
-            }).collect_view()}
-        </div>
-        <form class="emoji-own" on:submit={let set = set_emoji.clone(); move |e| { e.prevent_default(); let v: String = own.get_untracked().trim().chars().take(4).collect(); if !v.is_empty() { set(Some(v)); } own.set(String::new()); }}>
-            <input class="cat-name-input" placeholder="Eigenes Emoji" aria-label="Eigenes Emoji" maxlength="8" bind:value=own />
-            <button type="submit" class="btn btn-outline btn-sm">"Übernehmen"</button>
-        </form>
+        <IconGrid current=Signal::derive({
+            let style = style.clone();
+            let n = name.clone();
+            move || style().emoji.unwrap_or_else(|| default_category_icon(&n))
+        }) on_pick=Callback::new({ let se = set_emoji.clone(); move |v: String| se(Some(v)) }) />
         <p class="style-pop-head">"Farbe"</p>
         <div class="color-grid">
             {COLORS.iter().map(|&c| {

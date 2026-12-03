@@ -454,7 +454,7 @@ async function main() {
       expect((await page.locator('.nav-item:has-text("Technik")').count()) === 0, 'Technik nach Wechsel zu Privat sichtbar');
     });
 
-    await flow('Kategorie umbenennen, Emoji ändern und Fokus-Modus', async () => {
+    await flow('Kategorie umbenennen, Symbol ändern und Fokus-Modus', async () => {
       await dismissPopups(page); await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(400); await page.locator('.settings-tabs .segment', { hasText: 'Bereiche' }).click();
       await page.waitForTimeout(400);
       const name = page.locator('.cat-name-input[id="cat-Privat"]');
@@ -463,11 +463,10 @@ async function main() {
       await page.locator('.cat-name-input[id="cat-Zuhause"]').waitFor();
       const row = page.locator('.cat-manage-row', { has: page.locator('[id="cat-Zuhause"]') });
       await row.locator('.style-btn').click();
-      await row.locator('.emoji-own input').fill('🏡');
-      await row.locator('.emoji-own button').click();
+      await row.locator('.emoji-pick[aria-label="Symbol idea"]').click();
       await row.locator('.color-pick').nth(1).click();
       await row.locator('.style-pop button', { hasText: 'Fertig' }).click();
-      await page.locator('.folder-link', { hasText: 'Zuhause' }).locator('.cat-icon', { hasText: '🏡' }).waitFor();
+      await page.locator('.folder-link', { hasText: 'Zuhause' }).locator('.cat-icon svg.ion').waitFor();
       await page.locator('.settings-tabs .segment', { hasText: 'Darstellung' }).click();
       await page.locator('label.switch').click();
       await nav(page, 'Heute');
