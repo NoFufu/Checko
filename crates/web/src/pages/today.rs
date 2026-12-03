@@ -110,15 +110,11 @@ pub fn TodayPage() -> impl IntoView {
                     <p class="hero-count" aria-live="polite">
                         {move || {
                             let (done, open) = counts();
-                            if done + open == 0 {
-                                "Heute ist noch nichts geplant.".to_string()
-                            } else {
-                                format!("{done} von {} erledigt", done + open)
-                            }
+                            (done + open > 0).then(|| format!("{done} von {} erledigt", done + open))
                         }}
                     </p>
                 </div>
-                <HeroUpcoming space=space />
+                <HeroUpcoming />
             </section>
 
             <div class="dash-grid">
@@ -145,7 +141,17 @@ pub fn TodayPage() -> impl IntoView {
                         <TaskForm due_today=true />
                         <Show
                             when=move || !today_todos().is_empty()
-                            fallback=|| view! { <p class="empty-line">"Für heute ist nichts zu tun. Ein perfekter Start!"</p> }
+                            fallback=move || view! {
+                                <div class="empty-today">
+                                    <p class="empty-line">
+                                        {move || if counts().0 > 0 { "Alles erledigt für heute." } else { "Heute nichts geplant." }}
+                                    </p>
+                                    <button type="button" class="btn btn-outline" on:click=move |_| store.quick_add_open.set(true)>
+                                        <Icon glyph=Glyph::Add size=16 />
+                                        "Aufgabe anlegen"
+                                    </button>
+                                </div>
+                            }
                         >
                             <ul class="task-list mt-2">
                                 <For
@@ -159,7 +165,6 @@ pub fn TodayPage() -> impl IntoView {
                 </div>
 
                 <aside class="dash-side">
-                    <SectionHead icon=Glyph::Calendar title="Demnächst" />
                     <Soon />
                 </aside>
             </div>
@@ -382,31 +387,35 @@ fn SectionHead(icon: Glyph, title: &'static str) -> impl IntoView {
     }
 }
 
-/// "Als Nächstes": only the next appointment, one compact line.
-#[component]
-fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
-    let store = Store::get();
-    let next = move || {
-        let from = today();
-        let now_t = crate::time::now_local_time();
-        let sp = space.get();
-        store.events.with(|e| {
-            store.tasks.with(|t| {
-                checko_core::items_between(e, t, from, from + chrono::Duration::days(14))
-                    .into_iter()
-                    .filter(|i| !i.done && i.appointment)
-                    .filter(|i| {
-                        store.profile.with(|p| {
-                            p.category_space(i.category.as_deref())
-                                .eq_ignore_ascii_case(&sp)
-                        })
+/// The next open appointment of the chosen Bereich (today from now on, or later).
+/// "Als Nächstes" shows it; "Demnächst" leaves it out so it is not listed twice.
+fn next_up(store: Store) -> Option<checko_core::CalendarItem> {
+    let from = today();
+    let now_t = crate::time::now_local_time();
+    let sp = store.space.get();
+    store.events.with(|e| {
+        store.tasks.with(|t| {
+            checko_core::items_between(e, t, from, from + chrono::Duration::days(14))
+                .into_iter()
+                .filter(|i| !i.done && i.appointment)
+                .filter(|i| {
+                    store.profile.with(|p| {
+                        p.category_space(i.category.as_deref())
+                            .eq_ignore_ascii_case(&sp)
                     })
-                    .find(|i| i.date > from || i.start.is_none_or(|s| s >= now_t))
-            })
+                })
+                .find(|i| i.date > from || i.start.is_none_or(|s| s >= now_t))
         })
-    };
+    })
+}
+
+/// "Als Nächstes": only the next appointment, one compact line. Nothing when there is none.
+#[component]
+fn HeroUpcoming() -> impl IntoView {
+    let store = Store::get();
+    let next = move || next_up(store);
     view! {
-        <div class="upnext">
+        <div class="upnext" class:upnext-empty=move || next().is_none()>
             {move || match next() {
                 Some(i) => {
                     let detail = format!(
@@ -440,11 +449,7 @@ fn HeroUpcoming(space: RwSignal<String>) -> impl IntoView {
                     }
                         .into_any()
                 }
-                None => view! {
-                    <span class="upnext-kicker">"Als Nächstes"</span>
-                    <p class="upnext-detail">"Die nächsten 14 Tage sind frei."</p>
-                }
-                    .into_any(),
+                None => ().into_any(),
             }}
         </div>
     }
@@ -470,6 +475,7 @@ fn Soon() -> impl IntoView {
     // (date, time, title, color, kind, id, is_todo)
     let rows = move || {
         let from = today();
+        let next = next_up(store).map(|n| (n.kind, n.id, n.date));
         let mut v: Vec<SoonRow> = Vec::new();
         store.events.with(|e| {
             store.tasks.with(|t| {
@@ -478,6 +484,7 @@ fn Soon() -> impl IntoView {
                         || !i.appointment
                         || i.date <= from
                         || !store.category_in_space(i.category.as_deref())
+                        || next == Some((i.kind, i.id, i.date))
                     {
                         continue;
                     }
@@ -518,21 +525,10 @@ fn Soon() -> impl IntoView {
         v
     };
     view! {
-        <section class="panel list-panel">
-            <Show
-                when=move || !rows().is_empty()
-                fallback=|| view! {
-                    <div class="list-empty">
-                        <span class="list-icon"><Icon glyph=Glyph::Clock size=18 /></span>
-                        <span>
-                            <span class="block font-semibold">"Nichts in den nächsten Tagen"</span>
-                            <span class="block text-sm text-muted">"Alles frei."</span>
-                        </span>
-                    </div>
-                }
-            >
-                <ul class="suggest-list">
-                    {move || rows()
+        <Show when=move || !rows().is_empty()>
+            <SectionHead icon=Glyph::Calendar title="Demnächst" />
+            <section class="panel list-panel">
+                <ul class="suggest-list">                    {move || rows()
                         .into_iter()
                         .map(|(date, time, title, color, kind, id, todo)| {
                             let when = format!(
@@ -567,7 +563,7 @@ fn Soon() -> impl IntoView {
                         })
                         .collect_view()}
                 </ul>
-            </Show>
-        </section>
+            </section>
+        </Show>
     }
 }
