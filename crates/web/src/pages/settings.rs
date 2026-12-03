@@ -40,137 +40,197 @@ pub fn SettingsPage() -> impl IntoView {
     };
     let is_error = move || matches!(sync.status.get(), SyncStatus::Error(_));
 
+    // Four entries; ?tab=darstellung|bereiche|erinnerungen|konto picks one directly.
+    let query = leptos_router::hooks::use_query_map();
+    let tab = RwSignal::new(
+        match query
+            .get_untracked()
+            .get("tab")
+            .unwrap_or_default()
+            .as_str()
+        {
+            "bereiche" => Tab::Bereiche,
+            "erinnerungen" => Tab::Erinnerungen,
+            "konto" => Tab::Konto,
+            _ => Tab::Darstellung,
+        },
+    );
+
     view! {
         <Topbar />
         <div class="page settings">
             <div class="page-head">
-                <div>
-                    <h1 class="page-h1">"Einstellungen"</h1>
-                    <p class="text-muted">"Konto, Sync, Kategorien, Fokus-Modus und Darstellung."</p>
-                </div>
+                <h1 class="page-h1">"Einstellungen"</h1>
             </div>
 
-            <crate::components::font_size::FontSizeSetting />
+            <div class="segmented settings-tabs" role="tablist" aria-label="Einstellungen">
+                {Tab::ALL
+                    .into_iter()
+                    .map(|t| view! {
+                        <button type="button" role="tab" class="segment" class:active=move || tab.get() == t
+                            aria-selected=move || (tab.get() == t).to_string()
+                            on:click=move |_| tab.set(t)>
+                            {t.label()}
+                        </button>
+                    })
+                    .collect_view()}
+            </div>
 
-            <InstallApp />
+            <Show when=move || tab.get() == Tab::Darstellung>
+                <section class="panel settings-section settings-row">
+                    <span class="block font-semibold">"Hell oder dunkel"</span>
+                    <crate::components::theme::ThemeSwitch />
+                </section>
+                <crate::components::font_size::FontSizeSetting />
+                <section class="panel settings-section settings-row">
+                    <span>
+                        <span class="block font-semibold">"Fokus-Modus"</span>
+                        <span class="block text-sm text-muted">"Blendet XP, Level, Streak, Erfolge und Konfetti aus."</span>
+                    </span>
+                    <crate::components::categories::FocusSwitch />
+                </section>
+                <section class="panel settings-section settings-row">
+                    <span>
+                        <label class="block font-semibold" for="daily-goal">"Tagesziel"</label>
+                        <span class="block text-sm text-muted">"So viele Aufgaben pro Tag füllen den Ring auf der Heute-Seite."</span>
+                    </span>
+                    <input id="daily-goal" class="cat-name-input goal-input" type="number" min="1" max="50"
+                        prop:value=move || store.profile.with(|p| p.goal()).to_string()
+                        on:change=move |e| {
+                            let v = event_target_value(&e).parse::<u32>().unwrap_or(5).clamp(1, 50);
+                            store.profile.update(|p| { p.daily_goal = v; p.updated_at = Some(crate::time::now()); });
+                        } />
+                </section>
+            </Show>
 
-            <NotifySetup />
+            <Show when=move || tab.get() == Tab::Bereiche>
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::Tasks size=18 />"Bereiche"</h2>
+                    <p class="text-sm text-muted">"Welche Kategorie in welchen Bereich gehört."</p>
+                    <crate::components::categories::SpaceManager />
+                </section>
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Kategorien"</h2>
+                    <p class="text-sm text-muted">"Umbenennen, Emoji und Farbe wählen oder löschen. Gilt für alle Aufgaben und Termine."</p>
+                    <div class="look-row"><span class="text-sm font-semibold">"Darstellung"</span><crate::components::categories::LookSwitch /></div>
+                    <crate::components::categories::CategoryManager />
+                </section>
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::All size=18 />"Seitenleiste"</h2>
+                    <crate::components::categories::NavManager />
+                </section>
+            </Show>
 
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::Calendar size=18 />"Kalender importieren"</h2>
-                <p class="text-sm text-muted">"Outlook-Kalender als .ics-Datei oder Outlook-Datendatei (.pst) hier einfügen – die Datei bleibt auf deinem Gerät. Termine erscheinen im TuuDoo-Kalender."</p>
-                <crate::components::data_tools::IcsImport />
-                <crate::components::data_tools::ImportList />
-            </section>
-
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::Notes size=18 />"Datensicherung"</h2>
-                <p class="text-sm text-muted">"Alle Aufgaben, Termine, Notizen und Einkäufe als Datei sichern – und bei Bedarf wieder einspielen."</p>
-                <crate::components::data_tools::BackupTools />
-            </section>
-
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::Tasks size=18 />"Bereiche"</h2>
-                <p class="text-sm text-muted">"Die Aufgaben sind in diese Bereiche geteilt (nebeneinander). Darunter: welche Kategorie in welchen Bereich gehört."</p>
-                <crate::components::categories::SpaceManager />
-            </section>
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::All size=18 />"Seitenleiste"</h2>
-                <p class="text-sm text-muted">"Welche Einträge unter der Suche stehen."</p>
-                <crate::components::categories::NavManager />
-            </section>
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Kategorien"</h2>
-                <p class="text-sm text-muted">"Umbenennen, Emoji und Farbe wählen oder löschen. Gilt für alle Aufgaben und Termine."</p>
-                <div class="look-row"><span class="text-sm font-semibold">"Darstellung"</span><crate::components::categories::LookSwitch /></div>
-                <crate::components::categories::CategoryManager />
-            </section>
-
-            <section class="panel settings-section settings-row">
-                <span>
-                    <span class="block font-semibold">"Fokus-Modus"</span>
-                    <span class="block text-sm text-muted">"Blendet XP, Level, Streak, Erfolge und Konfetti aus."</span>
-                </span>
-                <crate::components::categories::FocusSwitch />
-            </section>
-
-            <section class="panel settings-section settings-row">
-                <span>
-                    <label class="block font-semibold" for="daily-goal">"Tagesziel"</label>
-                    <span class="block text-sm text-muted">"So viele Aufgaben pro Tag füllen den Ring auf der Heute-Seite."</span>
-                </span>
-                <input id="daily-goal" class="cat-name-input goal-input" type="number" min="1" max="50"
-                    prop:value=move || store.profile.with(|p| p.goal()).to_string()
-                    on:change=move |e| {
-                        let v = event_target_value(&e).parse::<u32>().unwrap_or(5).clamp(1, 50);
-                        store.profile.update(|p| { p.daily_goal = v; p.updated_at = Some(crate::time::now()); });
-                    } />
-            </section>
-
-            <section class="panel settings-section settings-row">
-                <span>
-                    <span class="block font-semibold">"Darstellung"</span>
-                    <span class="block text-sm text-muted">"Hell oder dunkel"</span>
-                </span>
-                <crate::components::theme::ThemeSwitch />
-            </section>
-
-            <section class="panel settings-section">
-                <h2 class="section-head"><Icon glyph=Glyph::Repeat size=18 />"Synchronisieren"</h2>
-                <p class="sync-status" class:error=is_error role="status">{status_text}</p>
-
-                <Show
-                    when=signed_in
-                    fallback=move || view! {
-                        <form class="settings-form" on:submit=move |e| { e.prevent_default(); submit(false); }>
-                            <label class="settings-field">
-                                <span>"Server-Adresse"</span>
-                                <input type="url" placeholder="https://checko-server.onrender.com" bind:value=server required=true />
-                            </label>
-                            <label class="settings-field">
-                                <span>"Benutzername"</span>
-                                <input type="text" autocomplete="username" bind:value=username required=true />
-                            </label>
-                            <label class="settings-field">
-                                <span>"Passwort"</span>
-                                <input type="password" autocomplete="current-password" bind:value=password required=true minlength="8" />
-                            </label>
-                            <div class="flex flex-wrap gap-2">
-                                <button type="submit" class="btn btn-primary">"Anmelden"</button>
-                                <button type="button" class="btn btn-outline" on:click=move |_| submit(true)>"Konto erstellen"</button>
-                            </div>
-                            <p class="text-sm text-muted">
-                                "Auf dem ersten Gerät „Konto erstellen“, auf allen weiteren mit denselben Daten „Anmelden“. "
-                                "Was schon in diesem Browser gespeichert ist, wird dabei hochgeladen."
-                            </p>
-                        </form>
-                    }
-                >
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="chip">{move || format!("Angemeldet als {}", sync.config.with(|c| c.username.clone().unwrap_or_default()))}</span>
-                        <button type="button" class="btn btn-primary" on:click=move |_| sync.run(store)>"Jetzt synchronisieren"</button>
-                        <button type="button" class="btn btn-outline" on:click=move |_| sync.sign_out()>"Abmelden"</button>
-                    </div>
-                    <p class="text-sm text-muted mt-2">{move || format!("Server: {}", sync.config.with(|c| c.server.clone()))}</p>
+            <Show when=move || tab.get() == Tab::Erinnerungen>
+                <NotifySetup />
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::Calendar size=18 />"Kalender importieren"</h2>
+                    <p class="text-sm text-muted">"Outlook-Kalender als .ics-Datei oder Outlook-Datendatei (.pst). Die Datei bleibt auf deinem Gerät. Auch direkt im Kalender möglich."</p>
+                    <crate::components::data_tools::IcsImport />
+                    <crate::components::data_tools::ImportList />
+                </section>
+                <Show when=signed_in>
+                    <OutlookFeed />
                 </Show>
-            </section>
-
-            <Show when=signed_in>
-                <ServerBackups />
             </Show>
 
-            <Show when=signed_in>
-                <OutlookFeed />
-            </Show>
+            <Show when=move || tab.get() == Tab::Konto>
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::Repeat size=18 />"Konto & Sync"</h2>
+                    <p class="sync-status" class:error=is_error role="status">{status_text}</p>
 
-            <Show when=signed_in>
-                <WidgetSetup />
-            </Show>
+                    <Show
+                        when=signed_in
+                        fallback=move || view! {
+                            <form class="settings-form" on:submit=move |e| { e.prevent_default(); submit(false); }>
+                                <label class="settings-field">
+                                    <span>"Benutzername"</span>
+                                    <input type="text" autocomplete="username" bind:value=username required=true />
+                                </label>
+                                <label class="settings-field">
+                                    <span>"Passwort"</span>
+                                    <input type="password" autocomplete="current-password" bind:value=password required=true minlength="8" />
+                                </label>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="submit" class="btn btn-primary">"Anmelden"</button>
+                                    <button type="button" class="btn btn-outline" on:click=move |_| submit(true)>"Konto erstellen"</button>
+                                </div>
+                                <p class="text-sm text-muted">
+                                    "Auf dem ersten Gerät „Konto erstellen“, auf allen weiteren „Anmelden“. "
+                                    "Was schon in diesem Browser gespeichert ist, wird dabei hochgeladen."
+                                </p>
+                            </form>
+                        }
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="chip">{move || format!("Angemeldet als {}", sync.config.with(|c| c.username.clone().unwrap_or_default()))}</span>
+                            <button type="button" class="btn btn-primary" on:click=move |_| sync.run(store)>"Jetzt synchronisieren"</button>
+                            <button type="button" class="btn btn-outline" on:click=move |_| sync.sign_out()>"Abmelden"</button>
+                        </div>
+                    </Show>
+                </section>
 
-            <Show when=signed_in>
-                <ExtensionSetup />
+                <section class="panel settings-section">
+                    <h2 class="section-head"><Icon glyph=Glyph::Notes size=18 />"Datensicherung"</h2>
+                    <p class="text-sm text-muted">"Alles als Datei sichern und bei Bedarf wieder einspielen."</p>
+                    <crate::components::data_tools::BackupTools />
+                </section>
+
+                <InstallApp />
+
+                <Show when=signed_in>
+                    <WidgetSetup />
+                    <ExtensionSetup />
+                </Show>
+
+                <details class="settings-advanced" open=move || server.with(|s| s.trim().is_empty())>
+                    <summary>"Erweitert"</summary>
+                    <section class="panel settings-section">
+                        <h2 class="section-head"><Icon glyph=Glyph::Settings size=18 />"Server"</h2>
+                        <Show
+                            when=signed_in
+                            fallback=move || view! {
+                                <label class="settings-field">
+                                    <span>"Server-Adresse"</span>
+                                    <input type="url" placeholder="https://checko-server.onrender.com" bind:value=server />
+                                </label>
+                            }
+                        >
+                            <p class="text-sm text-muted">{move || format!("Server: {}", sync.config.with(|c| c.server.clone()))}</p>
+                        </Show>
+                    </section>
+                    <Show when=signed_in>
+                        <ServerBackups />
+                    </Show>
+                </details>
             </Show>
         </div>
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Darstellung,
+    Bereiche,
+    Erinnerungen,
+    Konto,
+}
+
+impl Tab {
+    const ALL: [Tab; 4] = [
+        Tab::Darstellung,
+        Tab::Bereiche,
+        Tab::Erinnerungen,
+        Tab::Konto,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Tab::Darstellung => "Darstellung",
+            Tab::Bereiche => "Bereiche & Kategorien",
+            Tab::Erinnerungen => "Erinnerungen & Kalender",
+            Tab::Konto => "Konto & Daten",
+        }
     }
 }
 

@@ -1907,3 +1907,13 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
   .play-zone { margin-top: 24px; padding-top: 24px; }
 }
 @media (min-width: 640px) { .empty-today .btn { display: none; } } /* am PC steht die Eingabezeile direkt darüber */
+
+/* ===== Einstellungen: vier Einstiege, „Erweitert“ eingeklappt ===== */
+.settings-tabs { align-self: flex-start; }
+@media (max-width: 639px) { .settings-tabs { align-self: stretch; } }
+.settings-advanced { max-width: 40rem; }
+.settings-advanced > summary { cursor: pointer; padding: 0.5rem 0; font-weight: 600; color: var(--muted); }
+.settings-advanced[open] > summary { margin-bottom: 0.75rem; }
+.settings-advanced[open] { display: flex; flex-direction: column; }
+.settings-advanced .settings-section + .settings-section { margin-top: 1rem; }
+@media (max-width: 639px) { .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; } .settings-tabs .segment { white-space: normal; text-align: center; } }
