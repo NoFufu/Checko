@@ -107,7 +107,9 @@ pub fn TasksPage() -> impl IntoView {
     };
 
     // saved from mails (browser extension): own list, any Bereich
-    let mails = move || {
+    // "" = all, otherwise only the mails of that Bereich (Privat / Arbeit)
+    let mail_space = RwSignal::new(String::new());
+    let all_mails = move || {
         store.tasks.with(|ts| {
             let mut v: Vec<Task> = open_tasks(ts, None)
                 .into_iter()
@@ -118,7 +120,19 @@ pub fn TasksPage() -> impl IntoView {
             v
         })
     };
-    let has_mail = move || view_tab.get() == View::Open && !mails().is_empty();
+    let mails = move || {
+        let sp = mail_space.get();
+        let v = all_mails();
+        if sp.is_empty() {
+            return v;
+        }
+        store.profile.with(|p| {
+            v.into_iter()
+                .filter(|t| p.task_space(t).eq_ignore_ascii_case(&sp))
+                .collect()
+        })
+    };
+    let has_mail = move || !all_mails().is_empty();
 
     let appointments = move || {
         let a = area.get();
@@ -156,13 +170,6 @@ pub fn TasksPage() -> impl IntoView {
             <div class="page-head">
                 <div>
                     <h1 class="page-h1">"Aufgaben"</h1>
-                    <p class="text-muted">
-                        {move || match open_count() {
-                            0 => "Alles erledigt. Zeit für etwas Neues!".to_string(),
-                            1 => "1 offene Aufgabe".to_string(),
-                            n => format!("{n} offene Aufgaben"),
-                        }}
-                    </p>
                 </div>
             </div>
 
@@ -196,7 +203,7 @@ pub fn TasksPage() -> impl IntoView {
             </div>
 
             <Show when=move || view_tab.get() == View::Open>
-                <div class="task-columns" class:split=has_mail>
+                <div class="task-columns split">
                     <div class="task-col">
                         <Grouped
                             items=Signal::derive(list)
@@ -204,31 +211,45 @@ pub fn TasksPage() -> impl IntoView {
                             empty="Nichts offen. Füge oben etwas hinzu!"
                         />
                     </div>
-                    <Show when=has_mail>
-                        <div class="task-col mail-col">
-                            <h2 class="list-heading list-heading-main">
-                                <Icon glyph=Glyph::Notes size=16 />
-                                "Gekennzeichnete Mails"
-                                <span class="count">{move || mails().len()}</span>
-                            </h2>
+                    <div class="task-col side-col">
+                        <h2 class="list-heading list-heading-main">
+                            <Icon glyph=Glyph::Calendar size=16 />
+                            "Termine"
+                        </h2>
+                        <Grouped
+                            items=Signal::derive(appointments)
+                            sortable=false
+                            empty="Keine Termine. Alles mit Uhrzeit landet hier."
+                        />
+                        <Show when=has_mail>
+                            <div class="mail-head">
+                                <h2 class="list-heading list-heading-main">
+                                    <Icon glyph=Glyph::Notes size=16 />
+                                    "Gekennzeichnete Mails"
+                                    <span class="count">{move || mails().len()}</span>
+                                </h2>
+                                <div class="segmented mail-filter" role="group" aria-label="Mails nach Bereich">
+                                    <button type="button" class="segment" class:active=move || mail_space.get().is_empty()
+                                        aria-pressed=move || mail_space.get().is_empty().to_string()
+                                        on:click=move |_| mail_space.set(String::new())>"Alle"</button>
+                                    {move || store.profile.with(|p| p.space_names()).into_iter().map(|n| {
+                                        let (a, b, c) = (n.clone(), n.clone(), n.clone());
+                                        view! {
+                                            <button type="button" class="segment"
+                                                class:active=move || mail_space.get().eq_ignore_ascii_case(&a)
+                                                aria-pressed=move || mail_space.get().eq_ignore_ascii_case(&b).to_string()
+                                                on:click=move |_| mail_space.set(c.clone())>{n}</button>
+                                        }
+                                    }).collect_view()}
+                                </div>
+                            </div>
                             <Grouped
                                 items=Signal::derive(mails)
                                 sortable=false
-                                empty=""
+                                empty="Keine Mails in diesem Bereich."
                             />
-                        </div>
-                    </Show>
-                </div>
-                <div class="task-col appt-below">
-                    <h2 class="list-heading list-heading-main">
-                        <Icon glyph=Glyph::Calendar size=16 />
-                        "Termine"
-                    </h2>
-                    <Grouped
-                        items=Signal::derive(appointments)
-                        sortable=false
-                        empty="Keine Termine. Alles mit Uhrzeit landet hier."
-                    />
+                        </Show>
+                    </div>
                 </div>
             </Show>
 
@@ -334,7 +355,7 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
                 .collect::<Vec<_>>()
         })
     };
-    let list = move |tasks: Vec<Task>| {
+    let list = move |tasks: Vec<Task>, hide: Vec<String>| {
         view! {
             <section class="panel list-panel">
                 <ul
@@ -343,7 +364,7 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
                     on:dragover=move |e| if sortable { sortable::on_dragover(e) }
                     on:drop=move |e| if sortable { sortable::on_drop(e, store) }
                 >
-                    {tasks.into_iter().map(|t| view! { <TaskItem task=t sortable=sortable /> }).collect_view()}
+                    {tasks.into_iter().map(|t| view! { <TaskItem task=t sortable=sortable hide_cats=hide.clone() /> }).collect_view()}
                 </ul>
             </section>
         }
@@ -355,22 +376,25 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
         >
             {move || groups().into_iter().map(|(name, n, direct, subs)| {
                 let has_subs = !subs.is_empty();
+                let top = name.clone();
                 let direct_view = (!direct.is_empty()).then(|| view! {
                     <div class="cat-sub">
                         {has_subs.then(|| view! { <h3 class="sub-heading">"Allgemein"</h3> })}
-                        {list(direct)}
+                        {list(direct, vec![top.clone()])}
                     </div>
                 });
-                let subs_view = subs.into_iter().map(|(sub, v)| view! {
+                let subs_view = subs.into_iter().map(|(sub, v)| {
+                    let hide = vec![sub.clone(), name.clone()];
+                    view! {
                     <div class="cat-sub">
                         <h3 class="sub-heading">
                             <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&sub))>{crate::ui::category_icon(&sub)}</span>
                             {sub}
                             <span class="count">{v.len()}</span>
                         </h3>
-                        {list(v)}
+                        {list(v, hide)}
                     </div>
-                }).collect_view();
+                }}).collect_view();
                 view! {
                     <section class="cat-group">
                         <h2 class="list-heading">

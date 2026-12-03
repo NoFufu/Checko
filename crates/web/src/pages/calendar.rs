@@ -83,9 +83,28 @@ enum View {
     Agenda,
 }
 
+/// "Privat + Arbeit" switch of the calendar: shows both Bereiche at once.
+/// Kept on this device, so it stays as chosen.
+#[derive(Clone, Copy)]
+pub(super) struct CalBoth(pub RwSignal<bool>);
+
+impl CalBoth {
+    /// Is an item of this category shown? (reactive)
+    pub(super) fn allows(self, store: Store, category: Option<&str>) -> bool {
+        self.0.get() || store.category_in_space(category)
+    }
+}
+
+const BOTH_KEY: &str = "checko.calendar.both";
+
 #[component]
 pub fn CalendarPage() -> impl IntoView {
     let store = Store::get();
+    let both = CalBoth(RwSignal::new(
+        crate::store::load_string(BOTH_KEY).as_deref() == Some("1"),
+    ));
+    provide_context(both);
+    Effect::new(move |_| crate::store::save_string(BOTH_KEY, if both.0.get() { "1" } else { "0" }));
     let month = RwSignal::new(shift_month(today(), 0));
     let selected = RwSignal::new(today());
     let view_mode = RwSignal::new(View::Month);
@@ -114,7 +133,7 @@ pub fn CalendarPage() -> impl IntoView {
             store.tasks.with(|t| {
                 items_between(e, t, from, to)
                     .into_iter()
-                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .filter(|i| both.allows(store, i.category.as_deref()))
                     .collect::<Vec<_>>()
             })
         })
@@ -175,7 +194,7 @@ pub fn CalendarPage() -> impl IntoView {
 
     view! {
         <Topbar />
-        <div class="page page-wide" on:pointerup=finish_range on:pointerleave=move |_| range.set(None)>
+        <div class="page page-wide page-cal" on:pointerup=finish_range on:pointerleave=move |_| range.set(None)>
             <div class="page-head">
                 <div>
                     <h1 class="page-h1">
@@ -188,6 +207,12 @@ pub fn CalendarPage() -> impl IntoView {
                         {[(View::Month, "Monat"), (View::Week, "Woche"), (View::Day, "Tag"), (View::Agenda, "Agenda")].into_iter().map(|(v, label)| view! {
                             <button type="button" role="tab" aria-selected=move || (view_mode.get() == v).to_string() class="segment" class:active=move || view_mode.get() == v on:click=move |_| set_view(v)>{label}</button>
                         }).collect_view()}
+                    </div>
+                    <div class="segmented" role="group" aria-label="Bereiche anzeigen">
+                        <button type="button" class="segment" class:active=move || both.0.get()
+                            aria-pressed=move || both.0.get().to_string()
+                            title="Privat und Arbeit gleichzeitig zeigen"
+                            on:click=move |_| both.0.update(|b| *b = !*b)>"Privat + Arbeit"</button>
                     </div>
                     <button type="button" class="btn-icon" aria-label=move || format!("Vorheriger {}", unit()) on:click=move |_| step(-1)>
                         <Icon glyph=Glyph::ChevronLeft size=18 />
@@ -467,6 +492,7 @@ pub(super) fn ItemChip(item: CalendarItem) -> impl IntoView {
 #[component]
 fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
     let store = Store::get();
+    let both = expect_context::<CalBoth>();
     let title = RwSignal::new(String::new());
     let start = RwSignal::new(String::new());
     let end = RwSignal::new(String::new());
@@ -478,7 +504,7 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
             store.tasks.with(|t| {
                 items_between(e, t, d, d)
                     .into_iter()
-                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .filter(|i| both.allows(store, i.category.as_deref()))
                     .collect::<Vec<_>>()
             })
         })
@@ -524,12 +550,14 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
             <form class="cal-form" on:submit=submit>
                 <h3 class="drawer-label">"Termin hinzufügen"</h3>
                 <div class="quick-add">
-                    <Icon glyph=Glyph::Add size=18 />
+                    <Icon glyph=Glyph::Add size=16 />
                     <input type="text" placeholder="z. B. Zahnarzt 14:00 #Gesundheit" aria-label="Termin" bind:value=title />
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <label class="field"><span class="sr-only">"Von"</span><input type="time" aria-label="Von" bind:value=start /></label>
-                    <label class="field"><span class="sr-only">"Bis"</span><input type="time" aria-label="Bis" bind:value=end /></label>
+                <div class="cal-form-times">
+                    <label class="field"><span class="cal-form-label">"Von"</span><input type="time" aria-label="Von" bind:value=start /></label>
+                    <label class="field"><span class="cal-form-label">"Bis"</span><input type="time" aria-label="Bis" bind:value=end /></label>
+                </div>
+                <div class="cal-form-actions">
                     <label class="field">
                         <span class="sr-only">"Wiederholen"</span>
                         <select aria-label="Wiederholen" bind:value=repeat>
@@ -541,8 +569,8 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
                             <option value="y">"Jedes Jahr"</option>
                         </select>
                     </label>
+                    <button type="submit" class="btn btn-primary" disabled=move || title.get().trim().is_empty()>"Speichern"</button>
                 </div>
-                <button type="submit" class="btn btn-primary" disabled=move || title.get().trim().is_empty()>"Termin speichern"</button>
             </form>
             <details class="cal-import">
                 <summary>"Outlook-Kalender importieren / entfernen"</summary>
@@ -619,6 +647,7 @@ fn AgendaRow(item: CalendarItem) -> impl IntoView {
 #[component]
 fn Agenda(selected: RwSignal<NaiveDate>) -> impl IntoView {
     let store = Store::get();
+    let both = expect_context::<CalBoth>();
     let groups = move || {
         let from = selected.get();
         let to = from + Duration::days(30);
@@ -626,7 +655,7 @@ fn Agenda(selected: RwSignal<NaiveDate>) -> impl IntoView {
             store.tasks.with(|t| {
                 items_between(e, t, from, to)
                     .into_iter()
-                    .filter(|i| store.category_in_space(i.category.as_deref()))
+                    .filter(|i| both.allows(store, i.category.as_deref()))
                     .collect::<Vec<_>>()
             })
         });

@@ -1883,3 +1883,56 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .settings-advanced[open] { display: flex; flex-direction: column; }
 .settings-advanced .settings-section + .settings-section { margin-top: 1rem; }
 @media (max-width: 639px) { .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; } .settings-tabs .segment { white-space: normal; text-align: center; } }
+
+/* ---------- Kompakter (Dez. 2026): Heute, Aufgaben, Kalender ---------- */
+/* Heute: Blöcke enger, Fortschritt sitzt unter „Demnächst“ */
+.dash-grid { gap: 1rem; align-items: start; }
+.dash-main, .dash-side { gap: 0.5rem; }
+.dash-main > .panel:last-child, .dash-side > .panel:last-child { flex: none; }
+.dash-grid .section-head { margin-top: 0.25rem; }
+.dash-grid .section-head:first-child { margin-top: 0; }
+.dash-side .play-zone { margin-top: 0.25rem; padding-top: 0; border-top: 0; gap: 0.5rem; }
+.dash-side .play-zone .progress-card { padding: 0.9rem 1rem; gap: 1.25rem; }
+
+/* Uhrzeit bei Terminen: schlichter Text in der Infozeile statt Farbkasten */
+.task-meta .appt-time, .task-meta .appt-time.overdue {
+  display: inline-flex; flex-direction: row; align-items: center; gap: 0.3rem; flex: none;
+  min-width: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; outline: none;
+  color: var(--muted); font-weight: 600;
+}
+.task-meta .appt-time.overdue { color: var(--danger, #dc2626); }
+.task-meta .appt-time .appt-clock { font-size: inherit; font-weight: inherit; }
+.task-row.appt.done .task-meta .appt-time { opacity: 0.6; }
+
+/* Aufgaben: rechte Spalte = Termine, darunter gekennzeichnete Mails */
+.task-col.side-col > .list-heading:first-child { margin-top: 0; }
+.mail-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
+.mail-filter .segment { padding: 0.2rem 0.6rem; font-size: 0.78rem; }
+
+/* Kalender: größer, Seitenfenster schlank */
+.page.page-wide.page-cal { max-width: 120rem; }
+@media (min-width: 1000px) { .page-cal .cal-layout { grid-template-columns: minmax(0, 1fr) 18.5rem; } }
+@media (min-width: 701px) {
+  .page-cal .cal-day { min-height: 8.25rem; padding: 0.4rem; }
+  .page-cal .cal-chip { font-size: 0.8rem; padding: 0.15rem 0.4rem; }
+  .page-cal .cal-num { min-width: 1.9rem; height: 1.9rem; font-size: 0.95rem; }
+  .page-cal .cal-weekdays span { font-size: 0.8rem; }
+}
+.cal-side { padding: 0.9rem 1rem; gap: 0.6rem; }
+.cal-form { gap: 0.45rem; padding-top: 0.6rem; }
+.cal-form .quick-add { padding-block: 0.3rem; }
+.cal-form-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+.cal-form-times .field { min-width: 0; display: flex; align-items: center; gap: 0.35rem; }
+.cal-form-times .field input { min-width: 0; flex: 1; }
+.cal-form-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.cal-form-actions { display: flex; align-items: center; gap: 0.5rem; }
+.cal-form-actions .field { flex: 1; min-width: 0; }
+.cal-form-actions select { width: 100%; }
+.cal-import > summary { font-size: 0.8rem; }
+
+.page-cal .page-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+.page-cal .page-head > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.page-cal .page-head > div:first-child p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 701px) { .page-cal .page-head > .flex { flex-wrap: nowrap; flex: none; } }
+@media (max-width: 700px) { .page-cal .page-head > .flex { flex-wrap: wrap !important; } }
+.cal-form-times .field input { width: 100%; min-width: 0; padding-inline: 0.4rem; font-size: 0.85rem; }
