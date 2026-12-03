@@ -190,7 +190,7 @@ fn ExtensionSetup() -> impl IntoView {
             ));
         }
     };
-    let zip = format!("{}/checko-erweiterung.zip", crate::BASE);
+    let zip = format!("{}/tuudoo-erweiterung.zip", crate::BASE);
     view! {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Add size=18 />"Erweiterung „In TuuDoo merken“"</h2>
