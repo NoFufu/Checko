@@ -21,17 +21,15 @@ pub fn NotesPage() -> impl IntoView {
         if from_url.is_some() {
             selected.set(from_url);
         } else if selected.get_untracked().is_none() {
-            selected.set(
-                {
-                    let sp = store.space.get_untracked();
-                    store.notes.with_untracked(|n| {
-                        sorted_notes(n)
-                            .into_iter()
-                            .find(|n| n.in_space(&sp))
-                            .map(|n| n.meta.id)
-                    })
-                },
-            );
+            selected.set({
+                let sp = store.space.get_untracked();
+                store.notes.with_untracked(|n| {
+                    sorted_notes(n)
+                        .into_iter()
+                        .find(|n| n.in_space(&sp))
+                        .map(|n| n.meta.id)
+                })
+            });
         }
     });
 
