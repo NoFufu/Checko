@@ -1606,8 +1606,7 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .space-switch button { transition: none !important; }
 
 /* ===== Ruhiger Look: flache Zeilen, kein Leuchten, keine Farbbalken ===== */
-.sidebar .nav-item::before, .sidebar .group-head::before, .task-row::before,
-.sidebar .nav-item::after, .sidebar .group-head::after, .task-row::after { display: none; }
+/* Glow-Rand (TuuDoo-Farben) bleibt bei Hover/Auswahl – siehe Abschnitt „Glow-Rand“ */
 /* Aufgaben-Zeilen: transparent, dünne Trennlinie, dezenter Hover */
 .task-row { background: transparent; border-radius: 0.6rem; }
 .task-row + .task-row { border-top: 1px solid var(--border); }
@@ -1852,3 +1851,21 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 }
 .hero > .hero-text { grid-area: 1 / 1; }
 .hero > .upnext { grid-row: auto; }
+
+/* ===== Glow-Rand wieder da, auch für Kategorien in der Seitenleiste ===== */
+.sidebar .folder > .folder-link, .sidebar .cat-group-row { position: relative; isolation: isolate; }
+.sidebar .folder > .folder-link::before, .sidebar .cat-group-row::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  border: 1.5px solid transparent;
+  background: conic-gradient(from var(--glow-a), #FFB000, #D61F45, #FFB000) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box;
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 220ms cubic-bezier(.34,1.56,.64,1);
+  animation: glowSpin 3.5s linear infinite; animation-play-state: paused;
+}
+.sidebar .folder > .folder-link:hover::before, .sidebar .cat-group-row:hover::before,
+.sidebar .folder > .folder-link:focus-visible::before,
+.sidebar .folder > .folder-link[aria-current="page"]::before { opacity: 1; animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .folder > .folder-link::before, .sidebar .cat-group-row::before { animation: none; }
+}
