@@ -9,8 +9,8 @@ use crate::ui::{area_color, category_icon, default_area_color, default_category_
 fn hex_for(color: &str) -> String {
     match color {
         "var(--lavender)" => "#a48cd9".into(),
-        "var(--blue)" => "#6fa8dc".into(),
-        "var(--green)" => "#65a982".into(),
+        "var(--blue)" => "#D61F45".into(),
+        "var(--green)" => "#FFB000".into(),
         "var(--peach)" => "#f4a587".into(),
         c => c.to_string(),
     }
