@@ -15,7 +15,7 @@ self.addEventListener("install", (e) => {
       const res = await fetch("./", { cache: "reload" });
       const html = await res.clone().text();
       await cache.put(new URL("./", self.registration.scope).href, res);
-      const files = new Set(["manifest.webmanifest", "assets/brand/icon-192.png?v=3"]);
+      const files = new Set(["manifest.webmanifest", "assets/brand/icon-192.png?v=4"]);
       for (const m of html.matchAll(/["']([^"']+\.(?:wasm|js|css|webmanifest|png))["']/g)) files.add(m[1]);
       await Promise.all(
         [...files].map(async (f) => {
