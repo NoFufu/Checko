@@ -371,7 +371,7 @@ fn NewCategory() -> impl IntoView {
             }
         }
         parent.set(String::new());
-        let e: String = emoji.get_untracked().trim().chars().take(4).collect();
+        let e = emoji.get_untracked();
         if !existed && !e.is_empty() {
             store.set_category_style(&name, Some(e), None);
         }
@@ -390,8 +390,8 @@ fn NewCategory() -> impl IntoView {
                     <form class="cat-new-form" on:submit=move |e| { e.prevent_default(); save(); }>
                         <label class="style-pop-head" for="new-cat-name">"Name"</label>
                         <input id="new-cat-name" class="cat-name-input" placeholder="z. B. Garten" bind:value=text />
-                        <label class="style-pop-head" for="new-cat-emoji">"Emoji (optional)"</label>
-                        <input id="new-cat-emoji" class="cat-name-input" placeholder="🌿" maxlength="8" bind:value=emoji />
+                        <p class="style-pop-head">"Symbol (optional)"</p>
+                        <super::categories::IconGrid current=emoji on_pick=Callback::new(move |v: String| emoji.set(v)) />
                         <label class="style-pop-head" for="new-cat-parent">"Gehört zu (optional)"</label>
                         <select id="new-cat-parent" class="cat-parent" prop:value=move || parent.get()
                             on:change=move |e| parent.set(event_target_value(&e))>

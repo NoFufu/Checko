@@ -1,7 +1,7 @@
 //! Small shared display helpers (colours and labels).
 
 use checko_core::Priority;
-use leptos::prelude::{use_context, With};
+use leptos::prelude::*;
 
 /// Colour for a category dot. Default areas have fixed colours, custom ones
 /// get a stable colour from a small palette.
@@ -57,39 +57,60 @@ pub fn priority_class(p: Priority) -> &'static str {
     }
 }
 
-/// Icon for a category (emoji for common names, otherwise the first letter).
-pub fn category_icon(name: &str) -> String {
-    if let Some(e) = own_style(name).and_then(|s| s.emoji) {
-        return e;
-    }
-    default_category_icon(name)
+/// Icon of a category as a view: an Ionicon (own choice `i:<key>` or the
+/// default for the name), an old emoji mapped to its Ionicon, or plain text.
+pub fn category_icon(name: &str) -> AnyView {
+    let value = own_style(name)
+        .and_then(|s| s.emoji)
+        .unwrap_or_else(|| default_category_icon(name));
+    render_icon(&value)
 }
 
-/// Icon without the user's own choice.
+/// Draw a stored icon value (see `category_icon`).
+pub fn render_icon(value: &str) -> AnyView {
+    let key = value
+        .strip_prefix("i:")
+        .or_else(|| crate::ionicons::key_for_emoji(value));
+    match key.and_then(crate::ionicons::svg) {
+        Some(inner) => view! {
+            <svg class="ion" viewBox="0 0 512 512" aria-hidden="true" inner_html=inner></svg>
+        }
+        .into_any(),
+        None => value.to_string().into_any(),
+    }
+}
+
+/// Icon value without the user's own choice (`i:<key>`, or the first letter).
 pub fn default_category_icon(name: &str) -> String {
     let n = name.to_lowercase();
     let pick = [
-        (["arbeit", "job", "büro"].as_slice(), "💼"),
-        (&["privat", "zuhause", "home"], "🏠"),
-        (&["gesundheit", "wellness"], "❤️"),
-        (&["arzt", "zahnarzt", "medizin", "termine arzt"], "🩺"),
-        (&["bad", "badezimmer"], "🛁"),
-        (&["küche", "kochen", "essen", "rezept"], "🍳"),
-        (&["einkauf", "einkaufen", "shopping"], "🛒"),
-        (&["garten", "pflanzen"], "🌱"),
-        (&["auto", "fahrrad", "auto & co"], "🚗"),
-        (&["sport", "fitness", "training"], "🏃"),
-        (&["haushalt", "putzen", "wohnung"], "🧹"),
-        (&["schule", "uni", "lernen", "studium"], "📚"),
-        (&["finanzen", "geld", "steuer", "steuern", "rechnung"], "💶"),
-        (&["urlaub", "reise", "reisen"], "✈️"),
-        (&["familie", "kinder"], "👨‍👩‍👧"),
-        (&["geburtstag", "geschenke", "geschenk"], "🎁"),
-        (&["projekt", "projekte", "ideen", "idee"], "💡"),
+        (["arbeit", "job", "büro"].as_slice(), "work"),
+        (&["privat", "zuhause", "home"], "home"),
+        (&["gesundheit", "wellness"], "heart"),
+        (&["arzt", "zahnarzt", "medizin", "termine arzt"], "doctor"),
+        (&["bad", "badezimmer"], "bath"),
+        (&["küche", "kochen", "essen", "rezept"], "kitchen"),
+        (&["wohnzimmer", "schlafzimmer"], "living"),
+        (&["balkon", "garten", "pflanzen"], "plant"),
+        (&["einkauf", "einkaufen", "shopping"], "shop"),
+        (&["auto", "auto & co"], "car"),
+        (&["fahrrad"], "bike"),
+        (&["sport", "fitness", "training"], "sport"),
+        (&["haushalt", "putzen", "wohnung"], "clean"),
+        (&["schule", "uni", "lernen", "studium", "ihk"], "school"),
+        (&["finanzen", "geld", "steuer", "steuern"], "money"),
+        (&["rechnung", "rechnungen"], "receipt"),
+        (&["urlaub", "reise", "reisen"], "travel"),
+        (&["familie", "kinder"], "people"),
+        (&["geburtstag", "geschenke", "geschenk"], "gift"),
+        (&["projekt", "projekte", "ideen", "idee"], "idea"),
+        (&["zugänge", "zugang", "passwörter", "login"], "key"),
+        (&["technik", "computer", "pc"], "computer"),
+        (&["sonstiges", "allgemein"], "folder"),
     ];
     for (names, icon) in pick {
         if names.contains(&n.as_str()) {
-            return icon.to_string();
+            return format!("i:{icon}");
         }
     }
     name.chars()

@@ -1936,3 +1936,10 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 @media (min-width: 701px) { .page-cal .page-head > .flex { flex-wrap: nowrap; flex: none; } }
 @media (max-width: 700px) { .page-cal .page-head > .flex { flex-wrap: wrap !important; } }
 .cal-form-times .field input { width: 100%; min-width: 0; padding-inline: 0.4rem; font-size: 0.85rem; }
+/* Ionicons statt System-Emojis */
+.ion { width: 1em; height: 1em; display: block; flex: none; }
+.cat-icon .ion, .area-icon .ion, .style-btn .ion { margin: auto; }
+.emoji-pick { display: grid; place-items: center; color: var(--text); }
+.emoji-pick .ion { font-size: 1.35rem; }
+.emoji-grid { grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr)); max-height: 14rem; overflow-y: auto; }
+.emoji-pick[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 25%, transparent); }
