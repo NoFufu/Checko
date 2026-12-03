@@ -40,7 +40,10 @@ pub fn MobileHeader() -> impl IntoView {
     let pathname = leptos_router::hooks::use_location().pathname;
     let show_fab = move || {
         let p = pathname.get();
-        let p = p.strip_prefix(crate::BASE).unwrap_or(&p).trim_end_matches('/');
+        let p = p
+            .strip_prefix(crate::BASE)
+            .unwrap_or(&p)
+            .trim_end_matches('/');
         p.is_empty() || p == "/kalender"
     };
     let dot = move || match sync.status.get() {
