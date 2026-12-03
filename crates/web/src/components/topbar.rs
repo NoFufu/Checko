@@ -36,6 +36,13 @@ pub fn Topbar() -> impl IntoView {
 pub fn MobileHeader() -> impl IntoView {
     let store = crate::store::Store::get();
     let sync = crate::sync::Sync::get();
+    // "+" only where there is no entry field of its own: Heute and Kalender
+    let pathname = leptos_router::hooks::use_location().pathname;
+    let show_fab = move || {
+        let p = pathname.get();
+        let p = p.strip_prefix(crate::BASE).unwrap_or(&p).trim_end_matches('/');
+        p.is_empty() || p == "/kalender"
+    };
     let dot = move || match sync.status.get() {
         crate::sync::SyncStatus::Off => ("sync-dot off", "Nur lokal gespeichert"),
         crate::sync::SyncStatus::Syncing => ("sync-dot busy", "Synchronisiere …"),
@@ -60,9 +67,11 @@ pub fn MobileHeader() -> impl IntoView {
             </div>
         </header>
         <div class="mobile-space"><super::space_switch::SpaceSwitch /></div>
-        <button type="button" class="fab" aria-label="Neue Aufgabe" on:click=move |_| store.quick_add_open.set(true)>
-            <Icon glyph=Glyph::Add size=26 />
-        </button>
+        <Show when=show_fab>
+            <button type="button" class="fab" aria-label="Neue Aufgabe" on:click=move |_| store.quick_add_open.set(true)>
+                <Icon glyph=Glyph::Add size=26 />
+            </button>
+        </Show>
     }
 }
 
