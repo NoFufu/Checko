@@ -37,10 +37,10 @@
   --shadow: 0 1px 3px rgb(24 24 27 / 0.08), 0 8px 24px -10px rgb(24 24 27 / 0.18);
   --sky-top: #FFE9B8;
   --sky-bottom: #FFD3DA;
-  --hill-1: #9b82ff;
+  --hill-1: #FF7800;
   --hill-2: #FFB000;
   --hill-3: #D61F45;
-  --sun: #ff9a5c;
+  --sun: #FFE56A;
   --logo-ink: #251e2e;
   color-scheme: light;
 }
@@ -63,7 +63,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 18px -8px rgb(0 0 0 / 0.6);
   --sky-top: #262224;
   --sky-bottom: #1D1A1C;
-  --hill-1: #5b45c9;
+  --hill-1: #A60736;
   --hill-2: #FFB000;
   --hill-3: #D61F45;
   --sun: #f97316;

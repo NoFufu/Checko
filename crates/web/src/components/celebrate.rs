@@ -4,7 +4,7 @@ use leptos::prelude::*;
 
 use crate::store::{Celebration, Store};
 
-const COLORS: [&str; 5] = ["#4caf7a", "#e8c547", "#f08c3a", "#a48cd9", "#f4a587"];
+const COLORS: [&str; 5] = ["#FFB000", "#D61F45", "#FFE56A", "#FF7800", "#F43B54"];
 
 /// Confetti + card for level-ups and new achievements. Closes by itself.
 #[component]
