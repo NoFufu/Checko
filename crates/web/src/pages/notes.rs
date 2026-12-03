@@ -21,18 +21,27 @@ pub fn NotesPage() -> impl IntoView {
         if from_url.is_some() {
             selected.set(from_url);
         } else if selected.get_untracked().is_none() {
-            selected.set(
-                store
-                    .notes
-                    .with_untracked(|n| sorted_notes(n).first().map(|n| n.meta.id)),
-            );
+            selected.set({
+                let sp = store.space.get_untracked();
+                store.notes.with_untracked(|n| {
+                    sorted_notes(n)
+                        .into_iter()
+                        .find(|n| n.in_space(&sp))
+                        .map(|n| n.meta.id)
+                })
+            });
         }
     });
 
     let list = move || {
-        store
-            .notes
-            .with(|n| sorted_notes(n).into_iter().cloned().collect::<Vec<_>>())
+        let sp = store.space.get();
+        store.notes.with(|n| {
+            sorted_notes(n)
+                .into_iter()
+                .filter(|n| n.in_space(&sp))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
     };
     let current = move || {
         let id = selected.get()?;
@@ -108,10 +117,31 @@ pub fn NotesPage() -> impl IntoView {
                             let id = n.meta.id;
                             let pinned = n.pinned;
                             let body = n.body_md.clone();
+                            let space_now = n.space.clone().unwrap_or_default();
+                            let spaces = store.profile.with(|p| p.space_names());
                             view! {
                                 <div class="note-toolbar">
                                     <span class="text-sm text-muted">{format!("Geändert {}", crate::time::local_label(n.meta.updated_at))}</span>
                                     <div class="flex items-center gap-1">
+                                        <label class="note-space">
+                                            <span class="sr-only">"Bereich der Notiz"</span>
+                                            <select
+                                                aria-label="Bereich der Notiz"
+                                                on:change=move |ev| {
+                                                    let v = event_target_value(&ev);
+                                                    store.edit_note(id, |n| n.space = Some(v).filter(|v| !v.is_empty()));
+                                                }
+                                            >
+                                                {spaces
+                                                    .into_iter()
+                                                    .map(|sp| {
+                                                        let sel = sp.eq_ignore_ascii_case(&space_now);
+                                                        view! { <option value=sp.clone() selected=sel>{sp.clone()}</option> }
+                                                    })
+                                                    .collect_view()}
+                                                <option value="" selected=space_now.is_empty()>"Bereichsübergreifend"</option>
+                                            </select>
+                                        </label>
                                         <button
                                             type="button"
                                             class="row-btn"

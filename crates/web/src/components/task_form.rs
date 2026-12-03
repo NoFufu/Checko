@@ -165,7 +165,24 @@ pub fn TaskForm(
         }
         chips
     };
-    let has_tokens = move || !parsed.with(|p| p.tokens.is_empty());
+    let has_tokens = move || !title.get().trim().is_empty();
+    // automatic kind: with a time it becomes an appointment
+    let eff_time = move || {
+        parsed
+            .with(|p| p.time)
+            .or_else(|| NaiveTime::parse_from_str(&time.get(), "%H:%M").ok())
+    };
+    let is_appt = move || kind.get().unwrap_or_else(|| eff_time().is_some());
+    let kind_label = move || {
+        if is_appt() {
+            match eff_time() {
+                Some(t) => format!("Termin · {}", t.format("%H:%M")),
+                None => "Termin".to_string(),
+            }
+        } else {
+            "Aufgabe".to_string()
+        }
+    };
     let recognised_words = move || {
         parsed.with(|p| {
             p.tokens
@@ -208,16 +225,21 @@ pub fn TaskForm(
                             </span>
                         })
                         .collect_view()}
-                    <span class="sr-only">"Erkannt: " {recognised_words}</span>
+                    <span class="parse-chip chip-kind">
+                        <Icon glyph=Glyph::Tasks size=13 />
+                        <strong>{kind_label}</strong>
+                        <button
+                            type="button"
+                            class="kind-switch"
+                            on:click=move |_| kind.set(Some(!is_appt()))
+                        >
+                            {move || if is_appt() { "Als Aufgabe speichern" } else { "Als Termin speichern" }}
+                        </button>
+                    </span>
+                    <span class="sr-only">"Wird gespeichert als " {kind_label} ". Erkannt: " {recognised_words}</span>
                 </div>
             </Show>
             {full.then(|| {
-                // automatic kind: with a time it becomes an appointment
-                let is_appt = move || {
-                    kind.get().unwrap_or_else(|| {
-                        !time.get().is_empty() || parsed.with(|p| p.time.is_some())
-                    })
-                };
                 view! {
                     <div class="add-options">
                         <label class="add-field">

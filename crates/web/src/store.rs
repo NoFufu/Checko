@@ -803,7 +803,8 @@ impl Store {
 
     /// Create an empty note and return its id.
     pub fn new_note(&self) -> Uuid {
-        let n = Note::new(now());
+        let mut n = Note::new(now());
+        n.space = Some(self.space.get_untracked());
         let id = n.meta.id;
         self.notes.update(|ns| ns.push(n));
         id

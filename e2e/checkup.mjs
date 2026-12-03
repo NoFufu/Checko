@@ -429,6 +429,16 @@ async function main() {
       expect((await page.locator('.note-item').first().innerText()).includes('Check-up Notiz'), 'Notiz nicht gespeichert');
     });
 
+    await flow('Schnelleingabe zeigt Termin oder Aufgabe', async () => {
+      await page.keyboard.press('Control+k');
+      await page.waitForSelector('.dialog');
+      await page.locator('.dialog .quick-add input').fill('Paket abholen heute 16:00');
+      await page.locator('.dialog .chip-kind', { hasText: 'Termin · 16:00' }).waitFor();
+      await page.locator('.dialog .kind-switch', { hasText: 'Als Aufgabe speichern' }).click();
+      await page.locator('.dialog .chip-kind', { hasText: 'Aufgabe' }).waitFor();
+      await page.keyboard.press('Escape');
+    });
+
     await flow('Technik-Protokoll nur im Bereich Arbeit', async () => {
       await nav(page, 'Heute');
       await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();

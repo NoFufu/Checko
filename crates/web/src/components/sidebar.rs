@@ -102,9 +102,12 @@ fn nav_link(it: &'static Item, store: Store) -> impl IntoView {
                 .filter(|t| store.in_space(t))
                 .count(),
             "/einkauf" => store.shopping.with(|s| checko_core::open_count(s)),
-            "/notizen" => store
-                .notes
-                .with(|n| n.iter().filter(|n| n.meta.deleted_at.is_none()).count()),
+            "/notizen" => store.notes.with(|n| {
+                let sp = store.space.get();
+                n.iter()
+                    .filter(|n| n.meta.deleted_at.is_none() && n.in_space(&sp))
+                    .count()
+            }),
             _ => 0,
         })
     };

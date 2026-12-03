@@ -1602,7 +1602,7 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .mobile-space { display: none; }
 @media (max-width: 767px) { .mobile-space { display: flex; justify-content: flex-start; padding: 6px 16px 0; } }
 .topbar > .space-switch { margin-right: auto; }
-.space-switch button[data-state="on"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.space-switch button[data-state="on"] { background: var(--accent); color: var(--on-accent) !important; font-weight: 700; }
 .space-switch button { transition: none !important; }
 
 /* ===== Ruhiger Look: flache Zeilen, kein Leuchten, keine Farbbalken ===== */
@@ -1869,3 +1869,9 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 @media (prefers-reduced-motion: reduce) {
   .sidebar .folder > .folder-link::before, .sidebar .cat-group-row::before { animation: none; }
 }
+
+/* Schnelleingabe: was entsteht (Termin/Aufgabe) */
+.chip-kind { gap: 0.4rem; }
+.kind-switch { border: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: 0.8rem; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0 0 0 0.25rem; }
+.kind-switch:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 0.25rem; }
+.note-space select { font: inherit; font-size: 0.85rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem; border: 1px solid var(--border); background: var(--panel-soft); color: var(--text); }
