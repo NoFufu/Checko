@@ -50,6 +50,9 @@ jobs:
       # Bildschirm-Simulation (iPhone + PC): nur Bilder, blockiert nichts
       - name: Screenshots (iPhone und PC)
         continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SCREENS_BASE: /${{ github.event.repository.name }}
         run: npm run screens
       - name: Screenshots hochladen
         if: always()

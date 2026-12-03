@@ -4,6 +4,7 @@
 //
 // Usage:  (cd crates/web && trunk build)  dann  npm run screens
 // Env:    SCREENS_DIST (default crates/web/dist), SCREENS_OUT (default screens/)
+//         SCREENS_BASE (default CHECKUP_BASE oder ""; "/Checko" für den Pages-Build)
 //         SCREENS_ENGINE=webkit nutzt Safari-WebKit (wenn installiert: npx playwright install webkit)
 // Nur Test-Werkzeug – die App selbst bleibt 100 % Rust.
 
@@ -17,12 +18,16 @@ const DIST = resolve(ROOT, process.env.SCREENS_DIST || 'crates/web/dist');
 const OUT = resolve(ROOT, process.env.SCREENS_OUT || 'screens');
 const ENGINE = process.env.SCREENS_ENGINE === 'webkit' ? webkit : chromium;
 const PORT = 8098;
-const APP = `http://127.0.0.1:${PORT}/`;
+const BASE = (process.env.SCREENS_BASE || process.env.CHECKUP_BASE || '').replace(/\/$/, '');
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const APP = `${ORIGIN}${BASE}/`;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 function serve() {
   const server = createServer(async (req, res) => {
-    let file = join(DIST, decodeURIComponent(new URL(req.url, APP).pathname));
+    let path = decodeURIComponent(new URL(req.url, ORIGIN).pathname);
+    if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length) || '/';
+    let file = join(DIST, path);
     try { if (!file.startsWith(DIST) || !(await stat(file)).isFile()) throw 0; } catch { file = join(DIST, 'index.html'); }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
     res.end(await readFile(file));
