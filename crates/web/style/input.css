@@ -1821,37 +1821,6 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
   .nav-item { padding: 0.2rem 0.1rem; }
 }
 
-/* Heute: Himmel (Sonnenaufgang hell / Sonnenuntergang dunkel) hinter Kopf und Begrüßung.
-   Nur am Handy (am PC bleibt die Karte wie sie ist). Das Bild liegt in der ersten Zeile des Hero-Rasters (endet also oben an der Karte „Als Nächstes“),
-   am Handy reicht es nach oben bis unter die Logo-Kopfzeile. Es fängt keine Klicks ab. */
-.sky { display: none; }
-.focus-mode .sky { display: none !important; }
-.xp-strip, .mobile-space { position: relative; z-index: 1; }
-@media (max-width: 639px) {
-  .hero { display: grid; overflow: visible; border: 0; background: none; box-shadow: none; border-radius: 0; }
-  .sky {
-    display: block; grid-area: 1 / 1 / 2 / -1; position: relative; z-index: 0; pointer-events: none; overflow: hidden;
-    margin: calc(-1 * var(--sky-up, 4.95rem)) -0.65rem 0; --sky-fade: var(--bg);
-  }
-}
-.sky-img {
-  position: absolute; inset: -6px; background: var(--sky-light) 80% 55% / cover no-repeat; filter: blur(4px);
-}
-:root[data-theme="dark"] .sky-img { background-image: var(--sky-dark); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sky-img { background-image: var(--sky-dark); } }
-/* links abtönen (Lesbarkeit), unten weich in die Hintergrundfarbe auslaufen */
-.sky::after {
-  content: ""; position: absolute; inset: 0;
-  background:
-    linear-gradient(to bottom, transparent 0%, transparent 62%,
-      color-mix(in srgb, var(--sky-fade) 35%, transparent) 78%,
-      color-mix(in srgb, var(--sky-fade) 75%, transparent) 90%, var(--sky-fade) 100%),
-    linear-gradient(to right, color-mix(in srgb, var(--sky-fade) 72%, transparent) 0%,
-      color-mix(in srgb, var(--sky-fade) 45%, transparent) 40%, transparent 75%);
-}
-.hero > .hero-text { grid-area: 1 / 1; }
-.hero > .upnext { grid-row: auto; }
-
 /* ===== Glow-Rand wieder da, auch für Kategorien in der Seitenleiste ===== */
 .sidebar .folder > .folder-link, .sidebar .cat-group-row { position: relative; isolation: isolate; }
 .sidebar .folder > .folder-link::before, .sidebar .cat-group-row::before {
@@ -1894,9 +1863,6 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
   .hero-kicker { font-size: 0.8rem; }
   .hero-title { margin-top: 0; font-size: 1.5rem; line-height: 1.2; }
   .hero-count { margin: 2px 0 0; font-size: 0.85rem; }
-  /* Himmel dezenter: nur ein sanfter Hauch */
-  .sky { margin-inline: -16px; }
-  .sky-img { opacity: 0.45; }
   .upnext { margin: 12px 0 0; padding: 12px; }
   .dash-grid { margin-top: 24px; gap: 24px; }
   .dash-main, .dash-side { gap: 8px; }

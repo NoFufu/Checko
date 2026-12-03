@@ -99,11 +99,6 @@ pub fn TodayPage() -> impl IntoView {
                 <ProgressDialog open=show_progress />
             </Show>
             <section class="hero">
-                // Decorative sunrise (light) / sunset (dark) behind the greeting; see "Heute: Himmel" in input.css.
-                <div class="sky" aria-hidden="true"
-                    style=format!("--sky-light:url({});--sky-dark:url({})", crate::asset("hero/sonnenaufgang.webp"), crate::asset("hero/sonnenuntergang.webp"))>
-                    <div class="sky-img"></div>
-                </div>
                 <div class="hero-text">
                     <p class="hero-kicker">{today_label()}</p>
                     <h1 class="hero-title">{format!("{}!", greeting())}</h1>
