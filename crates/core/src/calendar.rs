@@ -266,7 +266,7 @@ pub fn items_between(
             title: t.title.clone(),
             date: d,
             start: t.due_time,
-            end: None,
+            end: t.end_time.filter(|e| t.due_time.is_some_and(|s| *e > s)),
             category: t.area.clone(),
             done: t.status == TaskStatus::Done,
             priority: Some(t.priority),

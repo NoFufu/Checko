@@ -15,6 +15,7 @@ pub mod quick_add;
 pub mod remind_picker;
 pub mod reminder_cards;
 pub mod repeat_picker;
+pub mod shot_panel;
 pub mod sidebar;
 pub mod sortable;
 pub mod space_switch;

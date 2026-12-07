@@ -2,6 +2,7 @@ mod components;
 mod ionicons;
 mod notify;
 mod pages;
+mod shot;
 mod store;
 mod sync;
 mod time;

@@ -94,6 +94,14 @@ pub struct NewTask {
     pub remind: Option<u32>,
     /// Further reminders (see `Task::remind_more`).
     pub remind_more: Vec<u32>,
+    /// End of an appointment.
+    pub end: Option<NaiveTime>,
+    pub room: Option<String>,
+    /// Equipment, one entry per line.
+    pub tech: Vec<String>,
+    pub notes: String,
+    /// Screenshots (data URLs).
+    pub images: Vec<String>,
 }
 
 fn v_has(list: &[String], name: &str) -> bool {
@@ -285,6 +293,11 @@ impl Store {
         t.appointment = new.appointment;
         t.remind = new.remind;
         t.remind_more = new.remind_more;
+        t.end_time = new.end.filter(|e| new.time.is_some_and(|s| *e > s));
+        t.room = new.room.filter(|r| !r.trim().is_empty());
+        t.tech = new.tech;
+        t.notes = new.notes;
+        t.images = new.images;
         // Confirm where the task went when it is not for today.
         if let Some(d) = t.due.filter(|d| *d != today()) {
             let mut when = crate::time::due_label(d, today());
