@@ -6,8 +6,8 @@ use leptos::{html, prelude::*};
 
 use super::icon::{Glyph, Icon};
 use super::remind_picker::RemindPicker;
-use super::shot_panel::ShotPanel;
 use super::repeat_picker::RepeatPicker;
+use super::shot_panel::ShotPanel;
 use crate::store::{NewTask, Store};
 use crate::time::{due_label, today};
 

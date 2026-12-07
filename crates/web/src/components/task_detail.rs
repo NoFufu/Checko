@@ -631,7 +631,10 @@ fn ShotSection(id: uuid::Uuid, images: Vec<String>) -> impl IntoView {
     let imgs = RwSignal::new(images);
     let on_change = Callback::new(move |_| {
         let v = imgs.get_untracked();
-        store.edit(id, |t| { t.images = v; t.meta.updated_at = crate::time::now(); });
+        store.edit(id, |t| {
+            t.images = v;
+            t.meta.updated_at = crate::time::now();
+        });
     });
     let on_read = Callback::new(move |b: checko_core::Booking| {
         store.edit(id, |t| {
@@ -648,7 +651,10 @@ fn ShotSection(id: uuid::Uuid, images: Vec<String>) -> impl IntoView {
             }
             t.meta.updated_at = crate::time::now();
         });
-        store.notify("Aus dem Bild übernommen. Bitte prüfe Raum und Technik.", None);
+        store.notify(
+            "Aus dem Bild übernommen. Bitte prüfe Raum und Technik.",
+            None,
+        );
     });
     view! { <crate::components::shot_panel::ShotPanel images=imgs on_read=on_read on_change=on_change /> }
 }

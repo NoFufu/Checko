@@ -98,7 +98,12 @@ fn label_of(line: &str) -> Option<(&'static str, &str)> {
 fn parse_tech_line(line: &str) -> Option<String> {
     let lower = line.to_lowercase();
     let (head, ready) = match lower.find("bereitstellung") {
-        Some(i) => (&line[..i], line[i + "bereitstellung".len()..].split_whitespace().find_map(parse_time)),
+        Some(i) => (
+            &line[..i],
+            line[i + "bereitstellung".len()..]
+                .split_whitespace()
+                .find_map(parse_time),
+        ),
         None => (line, None),
     };
     let mut tokens: Vec<&str> = head.split_whitespace().collect();
@@ -122,7 +127,11 @@ fn parse_tech_line(line: &str) -> Option<String> {
     if name.chars().filter(|c| c.is_alphabetic()).count() < 2 {
         return None;
     }
-    let mut out = if qty > 1 { format!("{qty}× {name}") } else { name };
+    let mut out = if qty > 1 {
+        format!("{qty}× {name}")
+    } else {
+        name
+    };
     if let Some(r) = ready {
         out.push_str(&format!(" · bereit {}", r.format("%H:%M")));
     }
@@ -145,7 +154,10 @@ pub fn parse_booking(text: &str) -> Booking {
         .find(|(_, l)| l.split_whitespace().any(|t| parse_date(t).is_some()))
     {
         let tokens: Vec<&str> = line.split_whitespace().collect();
-        let date_at = tokens.iter().position(|t| parse_date(t).is_some()).unwrap_or(0);
+        let date_at = tokens
+            .iter()
+            .position(|t| parse_date(t).is_some())
+            .unwrap_or(0);
         b.date = parse_date(tokens[date_at]);
         let mut after = date_at + 1;
         let mut times = Vec::new();
@@ -164,7 +176,10 @@ pub fn parse_booking(text: &str) -> Booking {
         b.end = times.get(1).copied().filter(|e| Some(*e) > b.start);
         let mut rest: Vec<&str> = tokens[after..].to_vec();
         // dashes between the times
-        while rest.first().is_some_and(|t| matches!(*t, "-" | "–" | "bis")) {
+        while rest
+            .first()
+            .is_some_and(|t| matches!(*t, "-" | "–" | "bis"))
+        {
             rest.remove(0);
         }
         strip_noise(&mut rest);
@@ -192,7 +207,9 @@ pub fn parse_booking(text: &str) -> Booking {
     let mut last_label = None;
     let mut notes = Vec::new();
     for (i, l) in lines.iter().enumerate().skip(title_end.saturating_sub(1)) {
-        let Some((label, value)) = label_of(l) else { continue };
+        let Some((label, value)) = label_of(l) else {
+            continue;
+        };
         last_label = Some(i);
         let value = value.trim();
         match label {
