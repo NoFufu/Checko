@@ -15,6 +15,7 @@ pub fn task_to_event(t: &Task, today: NaiveDate, now: DateTime<Utc>) -> Event {
     let date = t.due.unwrap_or(today);
     let mut e = Event::new(&t.title, date, now);
     e.start = t.due_time;
+    e.end = t.end_time;
     e.category = t.categories().first().map(|c| c.to_string());
     e.notes = notes_with_steps(t);
     e.recurrence = t.recurrence;
@@ -56,6 +57,22 @@ pub fn event_to_task(e: &Event, today: NaiveDate, now: DateTime<Utc>) -> Task {
 }
 
 fn notes_with_steps(t: &Task) -> String {
+    // events have no own fields for room and equipment: keep them as text
+    let mut notes = t.notes.trim_end().to_string();
+    let mut extra = Vec::new();
+    if let Some(r) = t.room.as_deref().filter(|r| !r.is_empty()) {
+        extra.push(format!("Raum: {r}"));
+    }
+    if !t.tech.is_empty() {
+        extra.push(format!("Technik: {}", t.tech.join(", ")));
+    }
+    if !extra.is_empty() {
+        if !notes.is_empty() {
+            notes.push_str("\n\n");
+        }
+        notes.push_str(&extra.join("\n"));
+    }
+    let t = &Task { notes, ..t.clone() };
     if t.steps.is_empty() {
         return t.notes.clone();
     }
@@ -80,6 +97,18 @@ mod tests {
 
     fn day(d: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, d).unwrap()
+    }
+
+    #[test]
+    fn room_and_tech_move_into_the_notes() {
+        let now = Utc::now();
+        let mut t = Task::new("Prüfung", now);
+        t.due = NaiveDate::from_ymd_opt(2026, 12, 10);
+        t.room = Some("144".into());
+        t.tech = vec!["Stiller Alarm".into(), "Scanner".into()];
+        let e = task_to_event(&t, t.due.unwrap(), now);
+        assert!(e.notes.contains("Raum: 144"));
+        assert!(e.notes.contains("Technik: Stiller Alarm, Scanner"));
     }
 
     #[test]

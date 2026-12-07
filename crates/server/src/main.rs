@@ -24,7 +24,7 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::State,
+    extract::{DefaultBodyLimit, State},
     http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -639,6 +639,8 @@ fn app(state: Shared) -> Router {
         .route("/api/push/key", get(push::key))
         .route("/api/push/subscribe", post(push::subscribe))
         .route("/api/push/test", post(push::test))
+        // screenshots on appointments make sync bodies bigger than the 2 MB default
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(cors())
         .with_state(state)
 }

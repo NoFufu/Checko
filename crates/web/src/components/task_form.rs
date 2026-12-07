@@ -6,6 +6,7 @@ use leptos::{html, prelude::*};
 
 use super::icon::{Glyph, Icon};
 use super::remind_picker::RemindPicker;
+use super::shot_panel::ShotPanel;
 use super::repeat_picker::RepeatPicker;
 use crate::store::{NewTask, Store};
 use crate::time::{due_label, today};
@@ -54,6 +55,39 @@ pub fn TaskForm(
     let repeat = RwSignal::new(None::<Recurrence>);
     let kind = RwSignal::new(None::<bool>);
     let remind = RwSignal::new(Vec::<u32>::new());
+    let end = RwSignal::new(String::new());
+    let room = RwSignal::new(String::new());
+    let tech = RwSignal::new(String::new());
+    let notes = RwSignal::new(String::new());
+    let images = RwSignal::new(Vec::<String>::new());
+    // Values read from a screenshot fill the fields; the user checks them before saving.
+    let on_read = Callback::new(move |b: checko_core::Booking| {
+        if title.get_untracked().trim().is_empty() && !b.title.is_empty() {
+            title.set(b.title.clone());
+        }
+        if let Some(d) = b.date {
+            due.set(d.to_string());
+        }
+        if let Some(t) = b.start {
+            time.set(t.format("%H:%M").to_string());
+        }
+        if let Some(t) = b.end {
+            end.set(t.format("%H:%M").to_string());
+        }
+        if let Some(r) = b.room {
+            room.set(r);
+        }
+        if !b.tech.is_empty() {
+            tech.set(b.tech.join("\n"));
+        }
+        if !b.notes.is_empty() {
+            notes.set(b.notes);
+        }
+        // a booking with a time is an appointment
+        if b.start.is_some() {
+            kind.set(Some(true));
+        }
+    });
     // A day picked in the calendar (double-click) pre-fills the date.
     if full {
         Effect::new(move |_| {
@@ -123,7 +157,22 @@ pub fn TaskForm(
             appointment: kind.get_untracked(),
             remind: first_remind,
             remind_more: more_reminds,
+            end: NaiveTime::parse_from_str(&end.get_untracked(), "%H:%M").ok(),
+            room: Some(room.get_untracked()).filter(|r| !r.trim().is_empty()),
+            tech: tech
+                .get_untracked()
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect(),
+            notes: notes.get_untracked().trim().to_string(),
+            images: images.get_untracked(),
         });
+        end.set(String::new());
+        room.set(String::new());
+        tech.set(String::new());
+        notes.set(String::new());
+        images.set(Vec::new());
         remind.set(Vec::new());
         title.set(String::new());
         time.set(String::new());
@@ -242,6 +291,9 @@ pub fn TaskForm(
             {full.then(|| {
                 view! {
                     <div class="add-options">
+                        <div class="add-field add-wide">
+                            <ShotPanel images=images on_read=on_read />
+                        </div>
                         <label class="add-field">
                             <span>"Datum"</span>
                             <input type="date" bind:value=due />
@@ -249,6 +301,22 @@ pub fn TaskForm(
                         <label class="add-field">
                             <span>"Uhrzeit"</span>
                             <input type="time" bind:value=time />
+                        </label>
+                        <label class="add-field">
+                            <span>"Ende (optional)"</span>
+                            <input type="time" bind:value=end />
+                        </label>
+                        <label class="add-field">
+                            <span>"Raum"</span>
+                            <input type="text" placeholder="z. B. 144" bind:value=room />
+                        </label>
+                        <label class="add-field add-wide">
+                            <span>"Technik (eine pro Zeile)"</span>
+                            <textarea rows="3" placeholder="z. B. Stiller Alarm" bind:value=tech></textarea>
+                        </label>
+                        <label class="add-field add-wide">
+                            <span>"Notizen"</span>
+                            <textarea rows="2" bind:value=notes></textarea>
                         </label>
                         <label class="add-field">
                             <span>"Kategorie"</span>

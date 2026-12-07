@@ -13,6 +13,7 @@ pub mod font_size;
 pub mod mascot;
 pub mod quick_add;
 pub mod remind_picker;
+pub mod shot_panel;
 pub mod reminder_cards;
 pub mod repeat_picker;
 pub mod sidebar;

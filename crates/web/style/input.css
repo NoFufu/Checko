@@ -1962,3 +1962,26 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .view-select select { padding-block: 0.45rem; font-weight: 600; min-width: 7rem; }
 .both-short { display: none; }
 @media (max-width: 700px) { .both-long { display: none; } .both-short { display: inline; } .view-select select { min-width: 0; } }
+
+/* Screenshots an Terminen, Raum und Technik */
+.add-wide { grid-column: 1 / -1; }
+.add-field textarea { width: 100%; min-width: 0; font: inherit; font-size: 0.9rem; color: var(--text); padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--panel); resize: vertical; }
+.tech-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.75rem; }
+.shot-panel { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem; border: 1px dashed var(--border); border-radius: 0.8rem; }
+.shot-panel.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.shot-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.shot-title { font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-right: auto; }
+.shot-hint { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.shot-thumbs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.shot-thumb { position: relative; }
+.shot-open { display: block; padding: 0; border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--panel); cursor: zoom-in; }
+.shot-open img { display: block; height: 4.5rem; width: auto; max-width: 11rem; object-fit: cover; }
+.shot-remove { position: absolute; top: -0.4rem; right: -0.4rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); line-height: 1; cursor: pointer; }
+.shot-status { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.82rem; }
+.shot-status progress { width: 100%; height: 0.4rem; accent-color: var(--accent); }
+.shot-ok { color: var(--accent-text); font-weight: 600; }
+.shot-fail { color: #b3261e; font-weight: 600; }
+.shot-zoom { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; padding: 1rem; background: rgba(0,0,0,0.78); }
+.shot-zoom img { max-width: 100%; max-height: calc(100% - 3rem); object-fit: contain; border-radius: 0.5rem; background: #fff; }
+.tech-meta { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .tech-fields { grid-template-columns: 1fr; } }

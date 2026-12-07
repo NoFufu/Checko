@@ -367,6 +367,56 @@ fn DetailBody(task: Task) -> impl IntoView {
             </form>
         </section>
 
+        {(is_appt || task.room.is_some() || !task.tech.is_empty()).then(|| {
+            let end = task.end_time.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
+            view! {
+                <section class="drawer-section">
+                    <h3 class="drawer-label">"Raum und Technik"</h3>
+                    <div class="tech-fields">
+                        <label class="add-field">
+                            <span>"Raum"</span>
+                            <input
+                                type="text"
+                                placeholder="z. B. 144"
+                                prop:value=task.room.clone().unwrap_or_default()
+                                on:change=move |e| {
+                                    let v = event_target_value(&e).trim().to_string();
+                                    store.edit(id, |t| { t.room = Some(v).filter(|v| !v.is_empty()); t.meta.updated_at = crate::time::now(); });
+                                }
+                            />
+                        </label>
+                        <label class="add-field">
+                            <span>"Ende"</span>
+                            <input
+                                type="time"
+                                prop:value=end
+                                on:change=move |e| {
+                                    let v = chrono::NaiveTime::parse_from_str(&event_target_value(&e), "%H:%M").ok();
+                                    store.edit(id, |t| { t.end_time = v.filter(|e| t.due_time.is_some_and(|s| *e > s)); t.meta.updated_at = crate::time::now(); });
+                                }
+                            />
+                        </label>
+                        <label class="add-field add-wide">
+                            <span>"Technik (eine pro Zeile)"</span>
+                            <textarea
+                                rows="3"
+                                placeholder="z. B. Stiller Alarm"
+                                prop:value=task.tech.join("\n")
+                                on:change=move |e| {
+                                    let v: Vec<String> = event_target_value(&e).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+                                    store.edit(id, |t| { t.tech = v; t.meta.updated_at = crate::time::now(); });
+                                }
+                            ></textarea>
+                        </label>
+                    </div>
+                </section>
+            }
+        })}
+
+        <section class="drawer-section">
+            <ShotSection id=id images=task.images.clone() />
+        </section>
+
         <section class="drawer-section">
             <h3 class="drawer-label">"Notizen"</h3>
             <textarea
@@ -570,4 +620,35 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
             />
         </div>
     }
+}
+
+/// Screenshots of a task in the detail view. A picture that is read fills empty
+/// fields (room, end, technik) and adds the technik lines it found; the title and
+/// the date stay as they are.
+#[component]
+fn ShotSection(id: uuid::Uuid, images: Vec<String>) -> impl IntoView {
+    let store = Store::get();
+    let imgs = RwSignal::new(images);
+    let on_change = Callback::new(move |_| {
+        let v = imgs.get_untracked();
+        store.edit(id, |t| { t.images = v; t.meta.updated_at = crate::time::now(); });
+    });
+    let on_read = Callback::new(move |b: checko_core::Booking| {
+        store.edit(id, |t| {
+            if t.room.is_none() {
+                t.room = b.room.clone();
+            }
+            if t.end_time.is_none() {
+                t.end_time = b.end.filter(|e| t.due_time.is_some_and(|s| *e > s));
+            }
+            for line in &b.tech {
+                if !t.tech.contains(line) {
+                    t.tech.push(line.clone());
+                }
+            }
+            t.meta.updated_at = crate::time::now();
+        });
+        store.notify("Aus dem Bild übernommen. Bitte prüfe Raum und Technik.", None);
+    });
+    view! { <crate::components::shot_panel::ShotPanel images=imgs on_read=on_read on_change=on_change /> }
 }

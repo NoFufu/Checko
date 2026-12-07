@@ -439,6 +439,26 @@ async function main() {
       await page.keyboard.press('Escape');
     });
 
+    await flow('Termin mit Raum, Technik und Screenshot', async () => {
+      // the text recognition comes from a CDN: block it so the check-up stays offline-proof
+      await page.route('**/tesseract.min.js', (r) => r.abort());
+      await nav(page, 'Heute');
+      await page.keyboard.press('Control+k');
+      await page.waitForSelector('.dialog');
+      await page.locator('.dialog .quick-add input').fill('Prüfung Raumtest heute 09:00');
+      await page.locator('.dialog input[placeholder="z. B. 144"]').fill('144');
+      await page.locator('.dialog textarea[placeholder="z. B. Stiller Alarm"]').fill('Stiller Alarm\nPersonalausweis-Scanner');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      await page.locator('.dialog input[type=file]').setInputFiles({ name: 'buchung.png', mimeType: 'image/png', buffer: png });
+      await page.locator('.dialog .shot-thumb img').waitFor();
+      await page.locator('.dialog .shot-fail').waitFor(); // reading is blocked here, the picture stays attached
+      await page.locator('.dialog .add-submit').click();
+      await nav(page, 'Aufgaben');
+      await page.locator('.tech-meta', { hasText: 'Raum 144' }).first().waitFor();
+      expect((await page.locator('.tech-meta', { hasText: 'Stiller Alarm' }).count()) > 0, 'Technik nicht in der Liste');
+      await page.unroute('**/tesseract.min.js');
+    });
+
     await flow('Technik-Protokoll nur im Bereich Arbeit', async () => {
       await nav(page, 'Heute');
       await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();

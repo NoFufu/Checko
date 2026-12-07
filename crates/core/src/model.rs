@@ -113,6 +113,18 @@ pub struct Task {
     /// in the default order; moved tasks follow, sorted by this number.
     #[serde(default)]
     pub order: Option<f64>,
+    /// End of an appointment (local time); `None` = no end given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_time: Option<NaiveTime>,
+    /// Room of an appointment (e.g. "144").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<String>,
+    /// Equipment needed for the appointment, one entry per line (e.g. "Stiller Alarm").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tech: Vec<String>,
+    /// Attached screenshots as small JPEG data URLs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
 }
 
 impl Task {
@@ -146,6 +158,10 @@ impl Task {
             remind_more: Vec::new(),
             my_day: None,
             order: None,
+            end_time: None,
+            room: None,
+            tech: Vec::new(),
+            images: Vec::new(),
         }
     }
 }

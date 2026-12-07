@@ -110,6 +110,16 @@ pub fn TaskItem(
     let reminder = task.remind.is_some() || !task.remind_more.is_empty();
     let confirm_purge = RwSignal::new(false);
     let title = task.title.clone();
+    let room_tech = {
+        let mut parts = Vec::new();
+        if let Some(r) = task.room.as_deref().filter(|r| !r.is_empty()) {
+            parts.push(format!("Raum {r}"));
+        }
+        if !task.tech.is_empty() {
+            parts.push(task.tech.join(", "));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    };
     let grip_label = format!(
         "Reihenfolge ändern: „{}“. Pfeiltaste hoch oder runter.",
         task.title
@@ -187,6 +197,9 @@ pub fn TaskItem(
                             <Icon glyph=Glyph::Tasks size=13 />
                             {format!("{steps_done}/{steps_total}")}
                         </span>
+                    })}
+                    {room_tech.map(|t| view! {
+                        <span class="meta-item tech-meta" title="Raum und Technik"><Icon glyph=Glyph::Pin size=13 />{t}</span>
                     })}
                     {has_notes.then(|| view! {
                         <span class="meta-item" title="Hat Notizen"><Icon glyph=Glyph::Notes size=13 /></span>
