@@ -1,10 +1,11 @@
 use checko_core::{
-    all_by_date, done_tasks, group_by_category, open_appointments, open_tasks, open_todos, planned_groups,
-    trashed_tasks, PlanGroup, Task,
+    all_by_date, done_tasks, group_by_category, open_appointments, open_tasks, open_todos,
+    planned_groups, trashed_tasks, PlanGroup, Task,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
+use super::calendar::{day_title, AgendaRow};
 use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
     area_filter::AreaFilter,
@@ -14,7 +15,6 @@ use crate::components::{
     task_item::TaskItem,
     topbar::Topbar,
 };
-use super::calendar::{day_title, AgendaRow};
 use crate::store::Store;
 
 #[derive(Clone, Copy, PartialEq)]
