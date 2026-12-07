@@ -409,6 +409,29 @@ fn DetailBody(task: Task) -> impl IntoView {
                             ></textarea>
                         </label>
                     </div>
+                    <Show when=move || store.in_work()>
+                        <button
+                            type="button"
+                            class="btn btn-outline btn-sm"
+                            on:click=move |_| {
+                                let Some(t) = store.tasks.with_untracked(|ts| ts.iter().find(|t| t.meta.id == id).cloned()) else { return };
+                                let Some(room) = t.room.clone().filter(|r| !r.trim().is_empty()) else {
+                                    store.notify("Trag zuerst einen Raum ein.", None);
+                                    return;
+                                };
+                                if t.tech.is_empty() {
+                                    store.notify("Trag zuerst die Technik ein.", None);
+                                    return;
+                                }
+                                let room = store.profile.with_untracked(|p| p.match_tech_room(&room));
+                                let day = t.due.map(|d| format!("{}: ", d.format("%d.%m.%Y"))).unwrap_or_default();
+                                store.add_tech(&room, &format!("{day}{}", t.tech.join(", ")));
+                                store.notify(format!("Im Technik-Protokoll für Raum {room} eingetragen"), None);
+                            }
+                        >
+                            "Ins Technik-Protokoll"
+                        </button>
+                    </Show>
                 </section>
             }
         })}

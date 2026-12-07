@@ -74,6 +74,17 @@ impl Profile {
         self.updated_at = Some(now);
     }
 
+    /// The room of the list that fits a typed room ("144" → "144 [14]"); the typed
+    /// text itself when nothing fits.
+    pub fn match_tech_room(&self, typed: &str) -> String {
+        let name = |r: &str| r.split('[').next().unwrap_or(r).trim().to_lowercase();
+        let want = name(typed);
+        self.tech_room_list()
+            .into_iter()
+            .find(|r| name(r) == want)
+            .unwrap_or_else(|| typed.trim().to_string())
+    }
+
     /// Is this Bereich the work area (where the protocol is shown)?
     pub fn is_work_space(&self, space: &str) -> bool {
         space.trim().eq_ignore_ascii_case(WORK_SPACE)
@@ -124,6 +135,14 @@ mod tests {
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].text, "Mikrofon");
         assert_eq!(tech_recent(&all, None, 2).len(), 2);
+    }
+
+    #[test]
+    fn typed_room_finds_the_list_entry() {
+        let p = Profile::default();
+        assert_eq!(p.match_tech_room("144"), "144 [14]");
+        assert_eq!(p.match_tech_room(" 144 [14] "), "144 [14]");
+        assert_eq!(p.match_tech_room("Aula"), "Aula");
     }
 
     #[test]
