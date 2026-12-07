@@ -607,7 +607,7 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
 
 /// One line in the day panel / agenda: time, title, repeat, actions.
 #[component]
-fn AgendaRow(item: CalendarItem) -> impl IntoView {
+pub(super) fn AgendaRow(item: CalendarItem) -> impl IntoView {
     let store = Store::get();
     let id = item.id;
     let color = item
@@ -635,6 +635,7 @@ fn AgendaRow(item: CalendarItem) -> impl IntoView {
                     {if item.appointment { "Termin" } else { "Aufgabe" }}
                     {item.category.clone().map(|c| format!(" · {c}"))}
                     {item.repeats.then_some(" · wiederholt sich")}
+                    {checko_core::all_reminds(item.remind, &item.remind_more).first().map(|m| format!(" · Erinnerung {}", checko_core::remind_label(*m)))}
                 </span>
             </span>
             {{
