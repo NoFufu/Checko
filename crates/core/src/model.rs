@@ -119,6 +119,9 @@ pub struct Task {
     /// Room of an appointment (e.g. "144").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
+    /// When the equipment has to be set up ("Bereitstellung").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<NaiveTime>,
     /// Equipment needed for the appointment, one entry per line (e.g. "Stiller Alarm").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tech: Vec<String>,
@@ -160,6 +163,7 @@ impl Task {
             order: None,
             end_time: None,
             room: None,
+            ready: None,
             tech: Vec::new(),
             images: Vec::new(),
         }

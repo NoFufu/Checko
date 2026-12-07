@@ -368,6 +368,7 @@ fn DetailBody(task: Task) -> impl IntoView {
         </section>
 
         {(is_appt || task.room.is_some() || !task.tech.is_empty()).then(|| {
+            let ready = task.ready.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
             let end = task.end_time.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
             view! {
                 <section class="drawer-section">
@@ -393,6 +394,17 @@ fn DetailBody(task: Task) -> impl IntoView {
                                 on:change=move |e| {
                                     let v = chrono::NaiveTime::parse_from_str(&event_target_value(&e), "%H:%M").ok();
                                     store.edit(id, |t| { t.end_time = v.filter(|e| t.due_time.is_some_and(|s| *e > s)); t.meta.updated_at = crate::time::now(); });
+                                }
+                            />
+                        </label>
+                        <label class="add-field">
+                            <span>"Technik bereit um"</span>
+                            <input
+                                type="time"
+                                prop:value=ready
+                                on:change=move |e| {
+                                    let v = chrono::NaiveTime::parse_from_str(&event_target_value(&e), "%H:%M").ok();
+                                    store.edit(id, |t| { t.ready = v; t.meta.updated_at = crate::time::now(); });
                                 }
                             />
                         </label>
@@ -663,6 +675,9 @@ fn ShotSection(id: uuid::Uuid, images: Vec<String>) -> impl IntoView {
         store.edit(id, |t| {
             if t.room.is_none() {
                 t.room = b.room.clone();
+            }
+            if t.ready.is_none() {
+                t.ready = b.ready;
             }
             if t.end_time.is_none() {
                 t.end_time = b.end.filter(|e| t.due_time.is_some_and(|s| *e > s));

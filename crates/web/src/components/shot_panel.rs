@@ -1,11 +1,12 @@
 //! Screenshots on an appointment: paste (Strg+V), drag & drop or pick a file.
 //! A picture can be read for room, time and equipment ("Technik").
 
-use checko_core::{parse_booking, Booking};
+use checko_core::{parse_bookings, Booking};
 use leptos::{ev, prelude::*};
 use wasm_bindgen_futures::spawn_local;
 
 use crate::shot::{read_text, shrink, MAX_IMAGES};
+use crate::store::{NewTask, Store};
 
 #[derive(Clone, PartialEq)]
 enum Status {
@@ -23,6 +24,26 @@ fn image_files(list: Option<web_sys::FileList>) -> Vec<web_sys::File> {
         .collect()
 }
 
+fn short(b: &Booking) -> String {
+    let mut parts = Vec::new();
+    if let Some(d) = b.date {
+        parts.push(d.format("%d.%m.").to_string());
+    }
+    if let Some(t) = b.start {
+        parts.push(t.format("%H:%M").to_string());
+    }
+    if let Some(r) = &b.room {
+        parts.push(format!("Raum {r}"));
+    }
+    if !b.title.is_empty() {
+        parts.push(b.title.clone());
+    }
+    if !b.tech.is_empty() {
+        parts.push(format!("{} Technik", b.tech.len()));
+    }
+    parts.join(" · ")
+}
+
 /// `images` holds the pictures (data URLs). `on_read` gets what was recognised in
 /// the newest picture; `on_change` runs after pictures were added or removed.
 #[component]
@@ -30,7 +51,13 @@ pub fn ShotPanel(
     images: RwSignal<Vec<String>>,
     on_read: Callback<Booking>,
     #[prop(optional)] on_change: Option<Callback<()>>,
+    /// Where new appointments go when a screenshot shows several (the add dialog only).
+    #[prop(optional, into)]
+    create_in: Option<Signal<Option<String>>>,
 ) -> impl IntoView {
+    let store = Store::get();
+    // several bookings in one picture: the user picks which ones to create
+    let found = RwSignal::new(Vec::<(Booking, bool)>::new());
     let status = RwSignal::new(Status::Idle);
     let zoom = RwSignal::new(None::<String>);
     let over = RwSignal::new(false);
@@ -46,17 +73,24 @@ pub fn ShotPanel(
             match res {
                 Err(e) => status.set(Status::Failed(e)),
                 Ok(text) => {
-                    let b = parse_booking(&text);
-                    if b.is_empty() {
+                    let mut all = parse_bookings(&text);
+                    if all.is_empty() {
                         status.set(Status::Failed(
                             "Ich konnte keinen Termin erkennen. Trage die Werte von Hand ein."
                                 .into(),
                         ));
+                    } else if all.len() > 1 && create_in.is_some() {
+                        status.set(Status::Done(format!(
+                            "{} Termine erkannt. Wähle aus, welche du anlegen willst.",
+                            all.len()
+                        )));
+                        found.set(all.into_iter().map(|b| (b, true)).collect());
                     } else {
+                        found.set(Vec::new());
                         status.set(Status::Done(
                             "Gelesen. Bitte prüfe die Werte unten, bevor du speicherst.".into(),
                         ));
-                        on_read.run(b);
+                        on_read.run(all.remove(0));
                     }
                 }
             }
@@ -115,6 +149,44 @@ pub fn ShotPanel(
         }
     };
     let busy = move || matches!(status.get(), Status::Busy(..));
+    let create_all = move || {
+        let area = create_in.and_then(|a| a.get_untracked());
+        let imgs = images.get_untracked();
+        let list = found.get_untracked();
+        let mut n = 0;
+        for (b, on) in list {
+            if !on {
+                continue;
+            }
+            let title = if b.title.is_empty() {
+                "Termin".to_string()
+            } else {
+                b.title.clone()
+            };
+            store.add(NewTask {
+                title,
+                priority: checko_core::Priority::P4,
+                area: area.clone(),
+                due: b.date,
+                time: b.start,
+                tags: Vec::new(),
+                recurrence: None,
+                appointment: Some(true),
+                remind: None,
+                remind_more: Vec::new(),
+                end: b.end,
+                room: b.room,
+                ready: b.ready,
+                tech: b.tech,
+                notes: String::new(),
+                // only the first one carries the picture, so it is not stored several times
+                images: if n == 0 { imgs.clone() } else { Vec::new() },
+            });
+            n += 1;
+        }
+        found.set(Vec::new());
+        status.set(Status::Done(format!("{n} Termine angelegt.")));
+    };
 
     view! {
         <div
@@ -185,6 +257,28 @@ pub fn ShotPanel(
                     Status::Failed(m) => view! { <span class="shot-fail">{m}</span> }.into_any(),
                 }}
             </div>
+            <Show when=move || !found.with(|f| f.is_empty())>
+                <ul class="shot-found">
+                    {move || found.get().into_iter().enumerate().map(|(i, (b, on))| view! {
+                        <li>
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    prop:checked=on
+                                    on:change=move |e| {
+                                        let v = event_target_checked(&e);
+                                        found.update(|f| if let Some(x) = f.get_mut(i) { x.1 = v });
+                                    }
+                                />
+                                <span>{short(&b)}</span>
+                            </label>
+                        </li>
+                    }).collect_view()}
+                </ul>
+                <button type="button" class="btn btn-primary btn-sm" on:click=move |_| create_all()>
+                    "Ausgewählte anlegen"
+                </button>
+            </Show>
             <Show when=move || zoom.get().is_some()>
                 <div
                     class="shot-zoom"

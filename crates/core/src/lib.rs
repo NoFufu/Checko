@@ -23,7 +23,7 @@ pub mod tech;
 pub mod timeline;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
-pub use booking::{parse_booking, Booking};
+pub use booking::{parse_bookings, Booking};
 pub use calendar::{
     all_reminds, items_between, month_grid, remind_label, reminders_between, shift_month,
     split_reminds, CalendarItem, Event, Freq, ItemKind, Recurrence, Reminder, ALL_DAY_REMINDER,

@@ -97,6 +97,8 @@ pub struct NewTask {
     /// End of an appointment.
     pub end: Option<NaiveTime>,
     pub room: Option<String>,
+    /// When the equipment has to stand.
+    pub ready: Option<NaiveTime>,
     /// Equipment, one entry per line.
     pub tech: Vec<String>,
     pub notes: String,
@@ -295,6 +297,7 @@ impl Store {
         t.remind_more = new.remind_more;
         t.end_time = new.end.filter(|e| new.time.is_some_and(|s| *e > s));
         t.room = new.room.filter(|r| !r.trim().is_empty());
+        t.ready = new.ready;
         t.tech = new.tech;
         t.notes = new.notes;
         t.images = new.images;

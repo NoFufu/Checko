@@ -57,6 +57,7 @@ pub fn TaskForm(
     let remind = RwSignal::new(Vec::<u32>::new());
     let end = RwSignal::new(String::new());
     let room = RwSignal::new(String::new());
+    let ready = RwSignal::new(String::new());
     let tech = RwSignal::new(String::new());
     let notes = RwSignal::new(String::new());
     let images = RwSignal::new(Vec::<String>::new());
@@ -77,11 +78,11 @@ pub fn TaskForm(
         if let Some(r) = b.room {
             room.set(r);
         }
+        if let Some(t) = b.ready {
+            ready.set(t.format("%H:%M").to_string());
+        }
         if !b.tech.is_empty() {
             tech.set(b.tech.join("\n"));
-        }
-        if !b.notes.is_empty() {
-            notes.set(b.notes);
         }
         // a booking with a time is an appointment
         if b.start.is_some() {
@@ -159,6 +160,7 @@ pub fn TaskForm(
             remind_more: more_reminds,
             end: NaiveTime::parse_from_str(&end.get_untracked(), "%H:%M").ok(),
             room: Some(room.get_untracked()).filter(|r| !r.trim().is_empty()),
+            ready: NaiveTime::parse_from_str(&ready.get_untracked(), "%H:%M").ok(),
             tech: tech
                 .get_untracked()
                 .lines()
@@ -170,6 +172,7 @@ pub fn TaskForm(
         });
         end.set(String::new());
         room.set(String::new());
+        ready.set(String::new());
         tech.set(String::new());
         notes.set(String::new());
         images.set(Vec::new());
@@ -292,7 +295,7 @@ pub fn TaskForm(
                 view! {
                     <div class="add-options">
                         <div class="add-field add-wide">
-                            <ShotPanel images=images on_read=on_read />
+                            <ShotPanel images=images on_read=on_read create_in=Signal::derive(move || Some(area_sel.get()).filter(|a| !a.is_empty())) />
                         </div>
                         <label class="add-field">
                             <span>"Datum"</span>
@@ -309,6 +312,10 @@ pub fn TaskForm(
                         <label class="add-field">
                             <span>"Raum"</span>
                             <input type="text" placeholder="z. B. 144" bind:value=room />
+                        </label>
+                        <label class="add-field">
+                            <span>"Technik bereit um"</span>
+                            <input type="time" bind:value=ready />
                         </label>
                         <label class="add-field add-wide">
                             <span>"Technik (eine pro Zeile)"</span>
