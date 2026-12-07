@@ -5,12 +5,16 @@
 //! time it is needed (a few MB, then cached by the browser). The picture is read
 //! inside the browser and never sent to a server of ours.
 
+use checko_core::TextItem;
 use js_sys::{Function, Promise, Reflect};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, HtmlImageElement};
 
+const PDFJS_URL: &str = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+const PDFJS_WORKER_URL: &str =
+    "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 const TESSERACT_URL: &str = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
 /// Wider pictures are scaled down to this width (text stays readable).
 const MAX_WIDTH: f64 = 1500.0;
@@ -73,15 +77,20 @@ pub async fn shrink(file: &web_sys::File) -> Result<String, String> {
 }
 
 async fn load_tesseract() -> Result<JsValue, String> {
+    load_global(TESSERACT_URL, "Tesseract").await
+}
+
+/// Loads a script from a CDN once and returns its global object (e.g. `Tesseract`).
+async fn load_global(url: &str, name: &str) -> Result<JsValue, String> {
     let win = web_sys::window().ok_or("kein Fenster")?;
-    if let Ok(t) = Reflect::get(&win, &"Tesseract".into()) {
+    if let Ok(t) = Reflect::get(&win, &name.into()) {
         if !t.is_undefined() {
             return Ok(t);
         }
     }
     let doc = win.document().ok_or("kein Dokument")?;
     let script = doc.create_element("script").map_err(err)?;
-    script.set_attribute("src", TESSERACT_URL).map_err(err)?;
+    script.set_attribute("src", url).map_err(err)?;
     let promise = Promise::new(&mut |resolve, reject| {
         let ok = Closure::once_into_js(move || {
             let _ = resolve.call0(&JsValue::NULL);
@@ -95,10 +104,68 @@ async fn load_tesseract() -> Result<JsValue, String> {
             let _ = head.append_child(&script);
         }
     });
-    JsFuture::from(promise).await.map_err(|_| {
-        "Die Texterkennung konnte nicht geladen werden. Bist du online?".to_string()
-    })?;
-    Reflect::get(&win, &"Tesseract".into()).map_err(err)
+    JsFuture::from(promise)
+        .await
+        .map_err(|_| "Die Lese-Hilfe konnte nicht geladen werden. Bist du online?".to_string())?;
+    Reflect::get(&win, &name.into()).map_err(err)
+}
+
+fn get(obj: &JsValue, key: &str) -> Result<JsValue, String> {
+    Reflect::get(obj, &key.into()).map_err(err)
+}
+
+fn call(obj: &JsValue, method: &str, arg: &JsValue) -> Result<JsValue, String> {
+    let f: Function = get(obj, method)?
+        .dyn_into()
+        .map_err(|_| format!("{method} fehlt"))?;
+    f.call1(obj, arg).map_err(err)
+}
+
+/// Text of a PDF with the position of every piece (the plan is a table).
+pub async fn read_pdf(file: &web_sys::File) -> Result<Vec<TextItem>, String> {
+    let pdfjs = load_global(PDFJS_URL, "pdfjsLib").await?;
+    let worker_opts = get(&pdfjs, "GlobalWorkerOptions")?;
+    Reflect::set(&worker_opts, &"workerSrc".into(), &PDFJS_WORKER_URL.into()).map_err(err)?;
+    let buf = JsFuture::from(file.array_buffer()).await.map_err(err)?;
+    let opts = js_sys::Object::new();
+    Reflect::set(&opts, &"data".into(), &js_sys::Uint8Array::new(&buf)).map_err(err)?;
+    let task = call(&pdfjs, "getDocument", &opts)?;
+    let doc = JsFuture::from(Promise::from(get(&task, "promise")?))
+        .await
+        .map_err(|_| "Die PDF-Datei konnte nicht geöffnet werden.".to_string())?;
+    let pages = get(&doc, "numPages")?.as_f64().unwrap_or(0.0) as usize;
+    let mut out = Vec::new();
+    for n in 1..=pages {
+        let page = JsFuture::from(Promise::from(call(&doc, "getPage", &(n as f64).into())?))
+            .await
+            .map_err(err)?;
+        let content = JsFuture::from(Promise::from(call(
+            &page,
+            "getTextContent",
+            &JsValue::UNDEFINED,
+        )?))
+        .await
+        .map_err(err)?;
+        let items = js_sys::Array::from(&get(&content, "items")?);
+        for it in items.iter() {
+            let Some(text) = get(&it, "str")?.as_string() else {
+                continue;
+            };
+            if text.trim().is_empty() {
+                continue;
+            }
+            let tr = js_sys::Array::from(&get(&it, "transform")?);
+            out.push(TextItem {
+                page: n,
+                x: tr.get(4).as_f64().unwrap_or(0.0),
+                // PDF y grows upwards, the reader wants it downwards
+                y: -tr.get(5).as_f64().unwrap_or(0.0),
+                w: get(&it, "width")?.as_f64().unwrap_or(0.0),
+                text,
+            });
+        }
+    }
+    Ok(out)
 }
 
 /// Reads the German text from a picture (data URL). `progress` gets 0.0 … 1.0
