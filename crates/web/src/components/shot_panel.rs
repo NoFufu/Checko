@@ -1,11 +1,11 @@
 //! Screenshots on an appointment: paste (Strg+V), drag & drop or pick a file.
 //! A picture can be read for room, time and equipment ("Technik").
 
-use checko_core::{parse_bookings, Booking};
+use checko_core::{parse_bookings, parse_day_plan, Booking};
 use leptos::{ev, prelude::*};
 use wasm_bindgen_futures::spawn_local;
 
-use crate::shot::{read_text, shrink, MAX_IMAGES};
+use crate::shot::{read_pdf, read_text, shrink, MAX_IMAGES};
 use crate::store::{NewTask, Store};
 
 #[derive(Clone, PartialEq)]
@@ -16,11 +16,16 @@ enum Status {
     Failed(String),
 }
 
-fn image_files(list: Option<web_sys::FileList>) -> Vec<web_sys::File> {
+fn is_pdf(f: &web_sys::File) -> bool {
+    f.type_() == "application/pdf" || f.name().to_lowercase().ends_with(".pdf")
+}
+
+/// Pictures, and PDFs when `pdf` is allowed.
+fn picked_files(list: Option<web_sys::FileList>, pdf: bool) -> Vec<web_sys::File> {
     let Some(list) = list else { return Vec::new() };
     (0..list.length())
         .filter_map(|i| list.get(i))
-        .filter(|f| f.type_().starts_with("image/"))
+        .filter(|f| f.type_().starts_with("image/") || (pdf && is_pdf(f)))
         .collect()
 }
 
@@ -39,7 +44,7 @@ fn short(b: &Booking) -> String {
         parts.push(b.title.clone());
     }
     if !b.tech.is_empty() {
-        parts.push(format!("{} Technik", b.tech.len()));
+        parts.push(format!("Technik: {}", b.tech.join(", ")));
     }
     parts.join(" · ")
 }
@@ -63,6 +68,26 @@ pub fn ShotPanel(
     let over = RwSignal::new(false);
     let file_input = NodeRef::<leptos::html::Input>::new();
 
+    let show_found = move |mut all: Vec<Booking>| {
+        if all.is_empty() {
+            status.set(Status::Failed(
+                "Ich konnte keinen Termin erkennen. Trage die Werte von Hand ein.".into(),
+            ));
+        } else if all.len() > 1 && create_in.is_some() {
+            status.set(Status::Done(format!(
+                "{} Termine erkannt. Wähle aus, welche du anlegen willst.",
+                all.len()
+            )));
+            found.set(all.into_iter().map(|b| (b, true)).collect());
+        } else {
+            found.set(Vec::new());
+            status.set(Status::Done(
+                "Gelesen. Bitte prüfe die Werte unten, bevor du speicherst.".into(),
+            ));
+            on_read.run(all.remove(0));
+        }
+    };
+
     let read = move |url: String| {
         status.set(Status::Busy(0.0, "Texterkennung wird geladen …".into()));
         spawn_local(async move {
@@ -72,27 +97,7 @@ pub fn ShotPanel(
             .await;
             match res {
                 Err(e) => status.set(Status::Failed(e)),
-                Ok(text) => {
-                    let mut all = parse_bookings(&text);
-                    if all.is_empty() {
-                        status.set(Status::Failed(
-                            "Ich konnte keinen Termin erkennen. Trage die Werte von Hand ein."
-                                .into(),
-                        ));
-                    } else if all.len() > 1 && create_in.is_some() {
-                        status.set(Status::Done(format!(
-                            "{} Termine erkannt. Wähle aus, welche du anlegen willst.",
-                            all.len()
-                        )));
-                        found.set(all.into_iter().map(|b| (b, true)).collect());
-                    } else {
-                        found.set(Vec::new());
-                        status.set(Status::Done(
-                            "Gelesen. Bitte prüfe die Werte unten, bevor du speicherst.".into(),
-                        ));
-                        on_read.run(all.remove(0));
-                    }
-                }
+                Ok(text) => show_found(parse_bookings(&text)),
             }
         });
     };
@@ -104,6 +109,14 @@ pub fn ShotPanel(
         spawn_local(async move {
             let mut newest = None;
             for f in files {
+                if is_pdf(&f) {
+                    status.set(Status::Busy(0.0, "PDF wird gelesen …".into()));
+                    match read_pdf(&f).await {
+                        Ok(items) => show_found(parse_day_plan(&items)),
+                        Err(e) => status.set(Status::Failed(e)),
+                    }
+                    continue;
+                }
                 if images.with_untracked(|v| v.len()) >= MAX_IMAGES {
                     status.set(Status::Failed(format!(
                         "Mehr als {MAX_IMAGES} Bilder passen nicht an einen Termin."
@@ -129,7 +142,10 @@ pub fn ShotPanel(
 
     // Strg+V anywhere while this panel is on screen (text pasting stays untouched).
     let handle = window_event_listener(ev::paste, move |e: web_sys::ClipboardEvent| {
-        let files = image_files(e.clipboard_data().and_then(|d| d.files()));
+        let files = picked_files(
+            e.clipboard_data().and_then(|d| d.files()),
+            create_in.is_some(),
+        );
         if !files.is_empty() {
             e.prevent_default();
             add_files(files);
@@ -197,7 +213,7 @@ pub fn ShotPanel(
             on:drop=move |e| {
                 e.prevent_default();
                 over.set(false);
-                add_files(image_files(e.data_transfer().and_then(|d| d.files())));
+                add_files(picked_files(e.data_transfer().and_then(|d| d.files()), create_in.is_some()));
             }
         >
             <div class="shot-head">
@@ -218,20 +234,24 @@ pub fn ShotPanel(
                 <input
                     node_ref=file_input
                     type="file"
-                    accept="image/*"
+                    accept=if create_in.is_some() { "image/*,application/pdf,.pdf" } else { "image/*" }
                     multiple
                     class="sr-only"
                     tabindex="-1"
                     aria-label="Screenshot auswählen"
                     on:change=move |e| {
                         let input = event_target::<web_sys::HtmlInputElement>(&e);
-                        add_files(image_files(input.files()));
+                        add_files(picked_files(input.files(), create_in.is_some()));
                         input.set_value("");
                     }
                 />
             </div>
             <p class="shot-hint">
-                "Füge ein Bild mit Strg+V ein, zieh es hierher oder wähle eine Datei. Raum, Uhrzeit und Technik werden daraus gelesen, das Bild bleibt auf deinem Gerät."
+                {if create_in.is_some() {
+                    "Füge ein Bild mit Strg+V ein, zieh ein Bild oder den Tagesplan (PDF) hierher oder wähle eine Datei. Raum, Uhrzeit und Technik werden daraus gelesen, die Datei bleibt auf deinem Gerät."
+                } else {
+                    "Füge ein Bild mit Strg+V ein, zieh es hierher oder wähle eine Datei. Raum, Uhrzeit und Technik werden daraus gelesen, das Bild bleibt auf deinem Gerät."
+                }}
             </p>
             <div class="shot-thumbs">
                 {move || images.get().into_iter().enumerate().map(|(i, url)| {

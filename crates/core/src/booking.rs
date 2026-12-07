@@ -51,7 +51,7 @@ fn trim_token(t: &str) -> &str {
     t.trim_matches(|c: char| matches!(c, ',' | ';' | ':' | '(' | ')' | '[' | ']' | '|'))
 }
 
-fn parse_date(token: &str) -> Option<NaiveDate> {
+pub(crate) fn parse_date(token: &str) -> Option<NaiveDate> {
     let t = trim_token(token).trim_end_matches('.');
     let mut it = t.split('.');
     let d: u32 = it.next()?.parse().ok()?;
@@ -64,7 +64,7 @@ fn parse_date(token: &str) -> Option<NaiveDate> {
 }
 
 /// "08.30", "8:30" or "08,30".
-fn parse_time(token: &str) -> Option<NaiveTime> {
+pub(crate) fn parse_time(token: &str) -> Option<NaiveTime> {
     let t = trim_token(token);
     let (h, m) = t.split_once(['.', ':', ','])?;
     if h.is_empty() || h.len() > 2 || m.len() != 2 {
