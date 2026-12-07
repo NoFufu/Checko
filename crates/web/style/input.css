@@ -1163,7 +1163,7 @@ body { touch-action: manipulation; }
 .agenda-row.clickable:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .cal-chip[role="button"] { cursor: pointer; }
 .cal-chip:hover { filter: brightness(0.97); box-shadow: 0 0 0 1px var(--c); }
-@media (min-width: 701px) { .cal-title { -webkit-line-clamp: 4; } }
+@media (min-width: 701px) { .cal-title { -webkit-line-clamp: 2; } }
 .upcoming-item .font-medium, .task-title { overflow-wrap: anywhere; }
 .event-mark { display: grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem; margin-top: 0.35rem; border-radius: 0.45rem; color: var(--on-accent); background: var(--accent-grad); }
 .when-fields-3 { grid-template-columns: 1.4fr 1fr 1fr; }
@@ -1985,3 +1985,7 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 .shot-zoom img { max-width: 100%; max-height: calc(100% - 3rem); object-fit: contain; border-radius: 0.5rem; background: #fff; }
 .tech-meta { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .tech-fields { grid-template-columns: 1fr; } }
+
+.shot-found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
+.shot-found label { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+.shot-found input { margin-top: 0.2rem; }

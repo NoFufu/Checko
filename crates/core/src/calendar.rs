@@ -221,6 +221,8 @@ pub struct CalendarItem {
     pub repeats: bool,
     /// Time block look (events and appointment tasks) instead of a to-do chip.
     pub appointment: bool,
+    /// Room of an appointment (shown next to the time).
+    pub room: Option<String>,
     /// Minutes before the start to send a reminder.
     pub remind: Option<u32>,
     /// Further reminders (minutes before the start).
@@ -250,6 +252,7 @@ pub fn items_between(
                 priority: None,
                 repeats: e.recurrence.is_some(),
                 appointment: true,
+                room: None,
                 remind: e.remind,
                 remind_more: e.remind_more.clone(),
             });
@@ -272,6 +275,7 @@ pub fn items_between(
             priority: Some(t.priority),
             repeats: t.recurrence.is_some(),
             appointment: t.is_appointment(),
+            room: t.room.clone().filter(|r| !r.trim().is_empty()),
             remind: t.remind,
             remind_more: t.remind_more.clone(),
         });

@@ -115,6 +115,9 @@ pub fn TaskItem(
         if let Some(r) = task.room.as_deref().filter(|r| !r.is_empty()) {
             parts.push(format!("Raum {r}"));
         }
+        if let Some(t) = task.ready {
+            parts.push(format!("bereit {}", t.format("%H:%M")));
+        }
         if !task.tech.is_empty() {
             parts.push(task.tech.join(", "));
         }

@@ -13,7 +13,7 @@
 //! ```
 //!
 //! OCR is never perfect, so the reader is tolerant and the app lets the user
-//! check every value before saving.
+//! check every value before saving. A screenshot can show several bookings.
 
 use chrono::{NaiveDate, NaiveTime};
 
@@ -24,10 +24,11 @@ pub struct Booking {
     pub start: Option<NaiveTime>,
     pub end: Option<NaiveTime>,
     pub room: Option<String>,
-    /// One entry per piece of equipment, e.g. "Stiller Alarm · bereit 08:30".
+    /// One entry per piece of equipment, e.g. "Stiller Alarm". An entry whose
+    /// ready time differs from `ready` carries its own ("· bereit 09:00").
     pub tech: Vec<String>,
-    /// Further details (room group, participants, organiser, cost centre), one per line.
-    pub notes: String,
+    /// When the equipment has to be set up (the earliest "Bereitstellung").
+    pub ready: Option<NaiveTime>,
 }
 
 impl Booking {
@@ -94,9 +95,19 @@ fn label_of(line: &str) -> Option<(&'static str, &str)> {
         .map(|l| (*l, value.trim()))
 }
 
-/// One equipment line: "1 Stück Stiller Alarm Bereitstellung: 08.30".
-fn parse_tech_line(line: &str) -> Option<String> {
+/// One equipment line: "1 Stück Stiller Alarm Bereitstellung: 08.30". Returns the
+/// text and its ready time. A line "IT-Info bitte …" is a hint, kept as "Info: …".
+fn parse_tech_line(line: &str) -> Option<(String, Option<NaiveTime>)> {
     let lower = line.to_lowercase();
+    for key in ["it-info", "it info"] {
+        if let Some(i) = lower.find(key) {
+            let rest = line[i + key.len()..].trim();
+            let mut tokens: Vec<&str> = rest.split_whitespace().collect();
+            strip_noise(&mut tokens);
+            let text = tokens.join(" ");
+            return (!text.is_empty()).then(|| (format!("Info: {text}"), None));
+        }
+    }
     let (head, ready) = match lower.find("bereitstellung") {
         Some(i) => (
             &line[..i],
@@ -119,31 +130,73 @@ fn parse_tech_line(line: &str) -> Option<String> {
             }
         }
     }
-    // leading noise such as a checkbox before the name
-    while tokens.first().is_some_and(|t| t.chars().count() <= 1) {
+    // leading noise such as a checkbox or "- - -" before the name
+    while tokens
+        .first()
+        .is_some_and(|t| t.chars().count() <= 1 || t.chars().all(|c| !c.is_alphanumeric()))
+    {
         tokens.remove(0);
     }
     let name = tokens.join(" ");
     if name.chars().filter(|c| c.is_alphabetic()).count() < 2 {
         return None;
     }
-    let mut out = if qty > 1 {
-        format!("{qty}× {name}")
-    } else {
-        name
-    };
-    if let Some(r) = ready {
-        out.push_str(&format!(" · bereit {}", r.format("%H:%M")));
-    }
-    Some(out)
+    Some((
+        if qty > 1 {
+            format!("{qty}× {name}")
+        } else {
+            name
+        },
+        ready,
+    ))
 }
 
-pub fn parse_booking(text: &str) -> Booking {
+fn is_booking_start(line: &str) -> bool {
+    let tokens: Vec<&str> = line.split_whitespace().collect();
+    tokens.iter().any(|t| parse_date(t).is_some()) && tokens.iter().any(|t| parse_time(t).is_some())
+}
+
+/// Every booking found in the text (a screenshot can show several).
+pub fn parse_bookings(text: &str) -> Vec<Booking> {
     let lines: Vec<&str> = text
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
+    let starts: Vec<usize> = (0..lines.len())
+        .filter(|i| is_booking_start(lines[*i]))
+        .collect();
+    if starts.is_empty() {
+        let b = parse_one(&lines);
+        return if b.is_empty() { Vec::new() } else { vec![b] };
+    }
+    starts
+        .iter()
+        .enumerate()
+        .map(|(n, &from)| {
+            let to = starts.get(n + 1).copied().unwrap_or(lines.len());
+            parse_one(&lines[from..to])
+        })
+        .filter(|b| !b.is_empty())
+        .collect()
+}
+
+/// Drops the booking number "(100671/157496)" in front of a title.
+fn strip_number(title: &str) -> String {
+    let mut it = title.splitn(2, ' ');
+    let first = it.next().unwrap_or("");
+    if first.starts_with('(')
+        && first.ends_with(')')
+        && first.contains('/')
+        && first.chars().any(|c| c.is_ascii_digit())
+    {
+        it.next().unwrap_or("").trim().to_string()
+    } else {
+        title.trim().to_string()
+    }
+}
+
+fn parse_one(lines: &[&str]) -> Booking {
     let mut b = Booking::default();
 
     // date, times and title come from the first line that holds a date
@@ -205,42 +258,45 @@ pub fn parse_booking(text: &str) -> Booking {
 
     // labelled lines, then the equipment below the last label
     let mut last_label = None;
-    let mut notes = Vec::new();
     for (i, l) in lines.iter().enumerate().skip(title_end.saturating_sub(1)) {
         let Some((label, value)) = label_of(l) else {
             continue;
         };
         last_label = Some(i);
         let value = value.trim();
-        match label {
-            "raum" => {
-                if !value.is_empty() {
-                    b.room = Some(value.to_string());
-                }
-            }
-            "raumgruppe" => notes.push(format!("Raumgruppe: {value}")),
-            "anzahl" => notes.push(format!("Teilnehmende: {value}")),
-            "kostenstelle" => notes.push(format!("Kostenstelle: {value}")),
-            "veranstaltet" => notes.push(format!("Veranstaltet von: {value}")),
-            _ => {}
+        if label == "raum" && !value.is_empty() {
+            b.room = Some(value.to_string());
         }
     }
-    b.notes = notes.join("\n");
+    b.title = strip_number(&b.title);
+    let mut found: Vec<(String, Option<NaiveTime>)> = Vec::new();
     if let Some(i) = last_label {
         for l in lines.iter().skip(i + 1) {
             if let Some(t) = parse_tech_line(l) {
-                if !b.tech.contains(&t) {
-                    b.tech.push(t);
+                if !found.iter().any(|f| f.0 == t.0) {
+                    found.push(t);
                 }
             }
         }
     }
+    b.ready = found.iter().filter_map(|f| f.1).min();
+    b.tech = found
+        .into_iter()
+        .map(|(name, r)| match r {
+            Some(r) if Some(r) != b.ready => format!("{name} · bereit {}", r.format("%H:%M")),
+            _ => name,
+        })
+        .collect();
     b
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn one(text: &str) -> Booking {
+        parse_bookings(text).into_iter().next().unwrap_or_default()
+    }
 
     const SAMPLE: &str = "\
 Donnerstag, 10.12.2026 08.30 - 15.00 Uhr (100671/157496) Fachkundeprüfung Straßenpersonenverkehr - O
@@ -257,37 +313,73 @@ Personalausweis-Scanner Bereitstellung: 08.30 [J
 
     #[test]
     fn reads_the_room_booking() {
-        let b = parse_booking(SAMPLE);
+        let b = one(SAMPLE);
         assert_eq!(b.date, NaiveDate::from_ymd_opt(2026, 12, 10));
         assert_eq!(b.start, NaiveTime::from_hms_opt(8, 30, 0));
         assert_eq!(b.end, NaiveTime::from_hms_opt(15, 0, 0));
-        assert_eq!(
-            b.title,
-            "(100671/157496) Fachkundeprüfung Straßenpersonenverkehr mündlich-"
-        );
+        assert_eq!(b.title, "Fachkundeprüfung Straßenpersonenverkehr mündlich-");
         assert_eq!(b.room.as_deref(), Some("144"));
+        assert_eq!(b.tech, vec!["Stiller Alarm", "Personalausweis-Scanner"]);
+        assert_eq!(b.ready, NaiveTime::from_hms_opt(8, 30, 0));
+    }
+
+    #[test]
+    fn several_bookings_in_one_screenshot() {
+        let text = "\
+Montag, 07.12.2026 11.00 - 18.00 Uhr (128158/200949) Vollversammlung
+Raum: 528
+Veranstaltet von: Petra
+- - - IT-Info bitte auf Podium 1 Tischmikrofon und 1 Tischmikrofon auf Stehpult
+1 Stück Notebook Bereitstellung: 11.00
+Presenter Bereitstellung: 11.00
+2 Stück Handmikrofone Bereitstellung: 11.00
+Montag, 07.12.2026 15.00 - 18.00 Uhr (127863/200603) Prüfung
+Raum: ServiceCenter
+Veranstaltet von: Gabriele
+Presenter Bereitstellung: 15.00
+Mittwoch, 09.12.2026 08.30 - 12.30 Uhr (101514/159213) Prüfung EU-Fahrerqualifikation (BKrFQG)
+Raum: OW-Saal
+Tablet-Box 1 (16 Tablets) Bereitstellung: 08.30
+Personalausweis-Scanner Bereitstellung: 09.00
+";
+        let all = parse_bookings(text);
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[0].title, "Vollversammlung");
+        assert_eq!(all[0].room.as_deref(), Some("528"));
+        assert_eq!(all[0].ready, NaiveTime::from_hms_opt(11, 0, 0));
         assert_eq!(
-            b.tech,
+            all[0].tech,
             vec![
-                "Stiller Alarm · bereit 08:30",
-                "Personalausweis-Scanner · bereit 08:30"
+                "Info: bitte auf Podium 1 Tischmikrofon und 1 Tischmikrofon auf Stehpult",
+                "Notebook",
+                "Presenter",
+                "2× Handmikrofone"
             ]
         );
-        assert!(b.notes.contains("Raumgruppe: Bielefeld"));
-        assert!(b.notes.contains("Teilnehmende: 6"));
-        assert!(b.notes.contains("Veranstaltet von: Volker Uflacker"));
+        assert_eq!(all[1].room.as_deref(), Some("ServiceCenter"));
+        assert_eq!(all[1].tech, vec!["Presenter"]);
+        assert_eq!(all[1].ready, NaiveTime::from_hms_opt(15, 0, 0));
+        // a different ready time is kept on its own line
+        assert_eq!(
+            all[2].tech,
+            vec![
+                "Tablet-Box 1 (16 Tablets)",
+                "Personalausweis-Scanner · bereit 09:00"
+            ]
+        );
     }
 
     #[test]
     fn quantity_and_missing_time() {
-        let b = parse_booking("Raum: 12\n2 Stück Beamer\n3 Stk HDMI-Kabel Bereitstellung: 7:45");
-        assert_eq!(b.tech, vec!["2× Beamer", "3× HDMI-Kabel · bereit 07:45"]);
+        let b = one("Raum: 12\n2 Stück Beamer\n3 Stk HDMI-Kabel Bereitstellung: 7:45");
+        assert_eq!(b.tech, vec!["2× Beamer", "3× HDMI-Kabel"]);
+        assert_eq!(b.ready, NaiveTime::from_hms_opt(7, 45, 0));
         assert_eq!(b.date, None);
     }
 
     #[test]
     fn colon_times_and_ocr_noise() {
-        let b = parse_booking("Montag, 7.12.2026 9:00 - 10:30 Uhr Prüfung\nRaum : 511 [10]\nVeranstaltet von: X\n| Stiller Alarm");
+        let b = one("Montag, 7.12.2026 9:00 - 10:30 Uhr Prüfung\nRaum : 511 [10]\nVeranstaltet von: X\n| Stiller Alarm");
         assert_eq!(b.start, NaiveTime::from_hms_opt(9, 0, 0));
         assert_eq!(b.room.as_deref(), Some("511 [10]"));
         assert_eq!(b.tech, vec!["Stiller Alarm"]);
@@ -295,7 +387,7 @@ Personalausweis-Scanner Bereitstellung: 08.30 [J
 
     #[test]
     fn unrelated_text_is_empty() {
-        assert!(parse_booking("Hallo Welt, das ist kein Termin").is_empty());
-        assert!(parse_booking("").is_empty());
+        assert!(parse_bookings("Hallo Welt, das ist kein Termin").is_empty());
+        assert!(parse_bookings("").is_empty());
     }
 }

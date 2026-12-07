@@ -501,7 +501,13 @@ pub(super) fn ItemChip(item: CalendarItem) -> impl IntoView {
                 }
             }
         >
-            {item.start.map(|s| view! { <span class="cal-time">{s.format("%H:%M").to_string()}</span> })}
+            {item.start.map(|s| {
+                let time = match &item.room {
+                    Some(r) => format!("{} · Raum {r}", s.format("%H:%M")),
+                    None => s.format("%H:%M").to_string(),
+                };
+                view! { <span class="cal-time">{time}</span> }
+            })}
             <span class="cal-title">{item.title.clone()}</span>
         </span>
     }
