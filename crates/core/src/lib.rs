@@ -1,6 +1,7 @@
 //! TuuDoo core: domain models and pure logic (no browser dependencies).
 
 pub mod achievements;
+pub mod all;
 pub mod booking;
 pub mod calendar;
 pub mod categories;
@@ -24,6 +25,7 @@ pub mod tech;
 pub mod timeline;
 
 pub use achievements::{achievement, unlock_new, Achievement, Snapshot, ACHIEVEMENTS};
+pub use all::all_by_date;
 pub use booking::{parse_bookings, Booking};
 pub use calendar::{
     all_reminds, items_between, month_grid, remind_label, reminders_between, shift_month,

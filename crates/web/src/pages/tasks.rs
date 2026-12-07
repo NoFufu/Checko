@@ -1,10 +1,11 @@
 use checko_core::{
-    done_tasks, group_by_category, open_appointments, open_tasks, open_todos, planned_groups,
-    trashed_tasks, PlanGroup, Task,
+    all_by_date, done_tasks, group_by_category, open_appointments, open_tasks, open_todos,
+    planned_groups, trashed_tasks, PlanGroup, Task,
 };
 use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
+use super::calendar::{day_title, AgendaRow};
 use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
     area_filter::AreaFilter,
@@ -19,6 +20,7 @@ use crate::store::Store;
 #[derive(Clone, Copy, PartialEq)]
 enum View {
     Open,
+    All,
     Planned,
     Done,
     Trash,
@@ -43,6 +45,7 @@ pub fn TasksPage() -> impl IntoView {
     Effect::new(move |_| {
         match query.with(|q| q.get("ansicht")).as_deref() {
             Some("geplant") => view_tab.set(View::Planned),
+            Some("alles") => view_tab.set(View::All),
             _ => view_tab.set(View::Open),
         }
         if let Some(k) = query.with(|q| q.get("kategorie")) {
@@ -90,7 +93,7 @@ pub fn TasksPage() -> impl IntoView {
         store.tasks.with(|ts| {
             let items: Vec<_> = match view_tab.get() {
                 View::Open => open_todos(ts, None),
-                View::Planned => Vec::new(),
+                View::All | View::Planned => Vec::new(),
                 View::Done => done_tasks(ts, None),
                 View::Trash => trashed_tasks(ts),
             }
@@ -148,6 +151,45 @@ pub fn TasksPage() -> impl IntoView {
         })
     };
 
+    // "Alles": open tasks and events sorted by date, then tasks without a date
+    let all_groups = move || {
+        let a = area.get();
+        let tasks: Vec<Task> = store.tasks.with(|ts| {
+            ts.iter()
+                .filter(|t| store.in_space(t) && store.matches(t, a.as_deref()))
+                .cloned()
+                .collect()
+        });
+        let events: Vec<_> = store.events.with(|es| {
+            es.iter()
+                .filter(|e| {
+                    store.category_in_space(e.category.as_deref())
+                        && a.as_deref().is_none_or(|f| {
+                            e.category.as_deref().is_some_and(|c| {
+                                store.profile.with(|p| p.category_matches(c, Some(f)))
+                            })
+                        })
+                })
+                .cloned()
+                .collect()
+        });
+        all_by_date(&events, &tasks, crate::time::today(), 120)
+    };
+    let undated = move || {
+        let a = area.get();
+        store.tasks.with(|ts| {
+            open_todos(ts, None)
+                .into_iter()
+                .filter(|t| t.due.is_none() && store.in_space(t) && store.matches(t, a.as_deref()))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    let all_count = move || {
+        let (o, d) = all_groups();
+        o.len() + d.iter().map(|(_, v)| v.len()).sum::<usize>() + undated().len()
+    };
+
     let tab = move |v: View, label: &'static str, count: Box<dyn Fn() -> usize + Send + Sync>| {
         view! {
             <button
@@ -179,6 +221,7 @@ pub fn TasksPage() -> impl IntoView {
 
             <div class="toolbar">
                 <div class="segmented" role="tablist" aria-label="Ansicht">
+                    {tab(View::All, "Alles", Box::new(all_count))}
                     {tab(View::Open, "Offen", Box::new(open_count))}
                     {tab(View::Planned, "Geplant", Box::new(planned_count))}
                     {tab(View::Done, "Erledigt", Box::new(done_count))}
@@ -253,6 +296,53 @@ pub fn TasksPage() -> impl IntoView {
                 </div>
             </Show>
 
+            <Show when=move || view_tab.get() == View::All>
+                <div class="planned all-view">
+                    <Show
+                        when=move || all_count() != 0
+                        fallback=|| view! { <section class="panel"><p class="empty-line px-3">"Nichts offen. Füge oben etwas hinzu!"</p></section> }
+                    >
+                        {move || {
+                            let (overdue, days) = all_groups();
+                            let overdue_view = (!overdue.is_empty()).then(|| view! {
+                                <section class="plan-group overdue">
+                                    <h2 class="list-heading">"Überfällig"<span class="count">{overdue.len()}</span></h2>
+                                    <section class="panel list-panel">
+                                        <ul class="cal-list">
+                                            {overdue.into_iter().map(|i| view! { <AgendaRow item=i /> }).collect_view()}
+                                        </ul>
+                                    </section>
+                                </section>
+                            });
+                            let day_views = days.into_iter().map(|(d, items)| view! {
+                                <section class="plan-group">
+                                    <h2 class="list-heading">
+                                        {day_title(d)}
+                                        <span class="count">{items.len()}</span>
+                                    </h2>
+                                    <section class="panel list-panel">
+                                        <ul class="cal-list">
+                                            {items.into_iter().map(|i| view! { <AgendaRow item=i /> }).collect_view()}
+                                        </ul>
+                                    </section>
+                                </section>
+                            }).collect_view();
+                            view! { {overdue_view} {day_views} }
+                        }}
+                        <Show when=move || !undated().is_empty()>
+                            <section class="plan-group">
+                                <h2 class="list-heading">"Ohne Datum"<span class="count">{move || undated().len()}</span></h2>
+                                <section class="panel list-panel">
+                                    <ul class="task-list">
+                                        {move || undated().into_iter().map(|t| view! { <TaskItem task=t /> }).collect_view()}
+                                    </ul>
+                                </section>
+                            </section>
+                        </Show>
+                    </Show>
+                </div>
+            </Show>
+
             <Show when=move || view_tab.get() == View::Planned>
                 <div class="planned">
                     <Show
@@ -300,7 +390,7 @@ pub fn TasksPage() -> impl IntoView {
                             when=move || !list().is_empty()
                             fallback=move || {
                                 let text = match view_tab.get() {
-                                    View::Open | View::Planned => "Keine offenen To-dos. Füge oben eins hinzu!",
+                                    View::Open | View::All | View::Planned => "Keine offenen To-dos. Füge oben eins hinzu!",
                                     View::Done => "Noch nichts erledigt. Das erste Häkchen wartet!",
                                     View::Trash => "Der Papierkorb ist leer.",
                                 };
