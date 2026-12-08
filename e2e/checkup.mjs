@@ -459,6 +459,7 @@ async function main() {
       await page.keyboard.press('Control+k');
       await page.waitForSelector('.dialog');
       await page.locator('.dialog .quick-add input').fill('Prüfung Raumtest heute 09:00');
+      await page.locator('.dialog .more-toggle').click();
       await page.locator('.dialog input[placeholder="z. B. 144"]').fill('144');
       await page.locator('.dialog textarea[placeholder="z. B. Stiller Alarm"]').fill('Stiller Alarm\nPersonalausweis-Scanner');
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

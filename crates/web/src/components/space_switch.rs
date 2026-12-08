@@ -7,6 +7,9 @@ use crate::store::Store;
 #[component]
 pub fn SpaceSwitch() -> impl IntoView {
     let store = Store::get();
+    // In the calendar there is a third choice "Beide" (both Bereiche at once).
+    let pathname = leptos_router::hooks::use_location().pathname;
+    let in_calendar = move || pathname.get().trim_end_matches('/').ends_with("/kalender");
     // Accent colours follow the area: CSS reads <html data-space="...">.
     Effect::new(move |_| {
         let name = store.space.get().to_lowercase();
@@ -32,8 +35,13 @@ pub fn SpaceSwitch() -> impl IntoView {
                                 <ToggleGroupItem
                                     class="px-4"
                                     title=format!("{name} anzeigen")
-                                    pressed=Signal::derive(move || store.space.get().eq_ignore_ascii_case(&n))
-                                    on_click=Callback::new(move |()| store.space.set(pick.clone()))
+                                    pressed=Signal::derive(move || {
+                                        !(in_calendar() && store.cal_both.get()) && store.space.get().eq_ignore_ascii_case(&n)
+                                    })
+                                    on_click=Callback::new(move |()| {
+                                        store.cal_both.set(false);
+                                        store.space.set(pick.clone());
+                                    })
                                 >
                                     {name}
                                 </ToggleGroupItem>
@@ -41,6 +49,16 @@ pub fn SpaceSwitch() -> impl IntoView {
                         })
                         .collect_view()
                 }}
+                <Show when=in_calendar>
+                    <ToggleGroupItem
+                        class="px-4"
+                        title="Privat und Arbeit zusammen anzeigen"
+                        pressed=Signal::derive(move || store.cal_both.get())
+                        on_click=Callback::new(move |()| store.cal_both.set(true))
+                    >
+                        "Beide"
+                    </ToggleGroupItem>
+                </Show>
             </ToggleGroup>
         </div>
     }

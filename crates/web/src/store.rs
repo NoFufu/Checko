@@ -121,6 +121,8 @@ pub struct Store {
     pub tech: RwSignal<Vec<checko_core::TechEntry>>,
     /// Chosen Bereich ("Privat" / "Arbeit"), remembered in this browser.
     pub space: RwSignal<String>,
+    /// Calendar only: show Privat and Arbeit together ("Beide"), remembered in this browser.
+    pub cal_both: RwSignal<bool>,
     pub toast: RwSignal<Option<Toast>>,
     /// The Strg+K quick-add dialog.
     pub quick_add_open: RwSignal<bool>,
@@ -151,6 +153,7 @@ impl Store {
             events: RwSignal::new(load(EVENTS_KEY)),
             tech: RwSignal::new(load(TECH_KEY)),
             space: RwSignal::new(load_string(SPACE_KEY).unwrap_or_default()),
+            cal_both: RwSignal::new(load_string("checko.calendar.both").as_deref() == Some("1")),
             toast: RwSignal::new(None),
             quick_add_open: RwSignal::new(false),
             quick_add_date: RwSignal::new(None),

@@ -16,10 +16,11 @@ pub const DRAG_TYPE: &str = "application/x-checko-task";
 
 pub fn next_priority(p: Priority) -> Priority {
     match p {
+        Priority::P5 => Priority::P4,
         Priority::P4 => Priority::P3,
         Priority::P3 => Priority::P2,
         Priority::P2 => Priority::P1,
-        Priority::P1 => Priority::P4,
+        Priority::P1 => Priority::P5,
     }
 }
 

@@ -44,6 +44,7 @@ pub fn priority_name(p: Priority) -> &'static str {
         Priority::P2 => "Hoch",
         Priority::P3 => "Mittel",
         Priority::P4 => "Normal",
+        Priority::P5 => "Kein Druck",
     }
 }
 
@@ -54,6 +55,7 @@ pub fn priority_class(p: Priority) -> &'static str {
         Priority::P2 => "urgency urgency-2",
         Priority::P3 => "urgency urgency-3",
         Priority::P4 => "urgency urgency-4",
+        Priority::P5 => "urgency urgency-5",
     }
 }
 

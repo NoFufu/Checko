@@ -8,6 +8,7 @@ use super::icon::{Glyph, Icon};
 use super::remind_picker::RemindPicker;
 use super::repeat_picker::RepeatPicker;
 use super::shot_panel::ShotPanel;
+use super::time_quick::TimeQuick;
 use crate::store::{NewTask, Store};
 use crate::time::{due_label, today};
 
@@ -16,6 +17,7 @@ fn parse_priority(v: &str) -> Priority {
         "1" => Priority::P1,
         "2" => Priority::P2,
         "3" => Priority::P3,
+        "5" => Priority::P5,
         _ => Priority::P4,
     }
 }
@@ -61,6 +63,19 @@ pub fn TaskForm(
     let tech = RwSignal::new(String::new());
     let notes = RwSignal::new(String::new());
     let images = RwSignal::new(Vec::<String>::new());
+    // "Mehr": Screenshot, Ende, Raum, Technik, Notizen. Opens by itself once something is filled in.
+    let more = RwSignal::new(false);
+    Effect::new(move |_| {
+        if !room.get().is_empty()
+            || !tech.get().is_empty()
+            || !ready.get().is_empty()
+            || !end.get().is_empty()
+            || !notes.get().is_empty()
+            || !images.get().is_empty()
+        {
+            more.set(true);
+        }
+    });
     // Values read from a screenshot fill the fields; the user checks them before saving.
     let on_read = Callback::new(move |b: checko_core::Booking| {
         if title.get_untracked().trim().is_empty() && !b.title.is_empty() {
@@ -294,9 +309,6 @@ pub fn TaskForm(
             {full.then(|| {
                 view! {
                     <div class="add-options">
-                        <div class="add-field add-wide">
-                            <ShotPanel images=images on_read=on_read create_in=Signal::derive(move || Some(area_sel.get()).filter(|a| !a.is_empty())) />
-                        </div>
                         <label class="add-field">
                             <span>"Datum"</span>
                             <input type="date" bind:value=due />
@@ -304,26 +316,7 @@ pub fn TaskForm(
                         <label class="add-field">
                             <span>"Uhrzeit"</span>
                             <input type="time" bind:value=time />
-                        </label>
-                        <label class="add-field">
-                            <span>"Ende (optional)"</span>
-                            <input type="time" bind:value=end />
-                        </label>
-                        <label class="add-field">
-                            <span>"Raum"</span>
-                            <input type="text" placeholder="z. B. 144" bind:value=room />
-                        </label>
-                        <label class="add-field">
-                            <span>"Technik bereit um"</span>
-                            <input type="time" bind:value=ready />
-                        </label>
-                        <label class="add-field add-wide">
-                            <span>"Technik (eine pro Zeile)"</span>
-                            <textarea rows="3" placeholder="z. B. Stiller Alarm" bind:value=tech></textarea>
-                        </label>
-                        <label class="add-field add-wide">
-                            <span>"Notizen"</span>
-                            <textarea rows="2" bind:value=notes></textarea>
+                            <TimeQuick value=time />
                         </label>
                         <label class="add-field">
                             <span>"Kategorie"</span>
@@ -346,7 +339,7 @@ pub fn TaskForm(
                         <div class="add-field">
                             <span>"Dringlichkeit"</span>
                             <div class="urgency-dots" role="radiogroup" aria-label="Dringlichkeit">
-                                {[("4", Priority::P4), ("3", Priority::P3), ("2", Priority::P2), ("1", Priority::P1)]
+                                {[("5", Priority::P5), ("4", Priority::P4), ("3", Priority::P3), ("2", Priority::P2), ("1", Priority::P1)]
                                     .into_iter()
                                     .map(|(v, p)| {
                                         let active = move || priority.get() == v;
@@ -390,6 +383,36 @@ pub fn TaskForm(
                                     .collect_view()}
                             </div>
                         </div>
+                        <div class="add-field add-wide">
+                            <button type="button" class="more-toggle" aria-expanded=move || more.get().to_string() on:click=move |_| more.update(|m| *m = !*m)>
+                                {move || if more.get() { "Weniger" } else { "Mehr: Screenshot, Ende, Raum, Technik, Notizen" }}
+                            </button>
+                        </div>
+                        <Show when=move || more.get()>
+                        <div class="add-field add-wide">
+                            <ShotPanel images=images on_read=on_read create_in=Signal::derive(move || Some(area_sel.get()).filter(|a| !a.is_empty())) />
+                        </div>
+                        <label class="add-field">
+                            <span>"Ende (optional)"</span>
+                            <input type="time" bind:value=end />
+                        </label>
+                        <label class="add-field">
+                            <span>"Raum"</span>
+                            <input type="text" placeholder="z. B. 144" bind:value=room />
+                        </label>
+                        <label class="add-field">
+                            <span>"Technik bereit um"</span>
+                            <input type="time" bind:value=ready />
+                        </label>
+                        <label class="add-field add-wide">
+                            <span>"Technik (eine pro Zeile)"</span>
+                            <textarea rows="3" placeholder="z. B. Stiller Alarm" bind:value=tech></textarea>
+                        </label>
+                        <label class="add-field add-wide">
+                            <span>"Notizen"</span>
+                            <textarea rows="2" bind:value=notes></textarea>
+                        </label>
+                        </Show>
                         <button type="submit" class="btn btn-primary add-submit" disabled=move || title.get().trim().is_empty()>
                             "Hinzufügen"
                         </button>
@@ -403,7 +426,8 @@ pub fn TaskForm(
                         <option value="1">"🔴 Dringend"</option>
                         <option value="2">"🟠 Hoch"</option>
                         <option value="3">"🟡 Mittel"</option>
-                        <option value="4">"🟢 Normal"</option>
+                        <option value="4">"⚪ Normal"</option>
+                        <option value="5">"🟢 Kein Druck"</option>
                     </select>
                 </label>
                 <label class="field">

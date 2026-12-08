@@ -100,9 +100,7 @@ const BOTH_KEY: &str = "checko.calendar.both";
 #[component]
 pub fn CalendarPage() -> impl IntoView {
     let store = Store::get();
-    let both = CalBoth(RwSignal::new(
-        crate::store::load_string(BOTH_KEY).as_deref() == Some("1"),
-    ));
+    let both = CalBoth(store.cal_both);
     provide_context(both);
     Effect::new(move |_| crate::store::save_string(BOTH_KEY, if both.0.get() { "1" } else { "0" }));
     let month = RwSignal::new(shift_month(today(), 0));
@@ -226,12 +224,6 @@ pub fn CalendarPage() -> impl IntoView {
                             <option value="agenda">"Agenda"</option>
                         </select>
                     </label>
-                    <div class="segmented" role="group" aria-label="Bereiche anzeigen">
-                        <button type="button" class="segment" class:active=move || both.0.get()
-                            aria-pressed=move || both.0.get().to_string()
-                            title="Privat und Arbeit gleichzeitig zeigen"
-                            on:click=move |_| both.0.update(|b| *b = !*b)><span class="both-long">"Privat + Arbeit"</span><span class="both-short">"Beide"</span></button>
-                    </div>
                     <button type="button" class="btn-icon" aria-label=move || format!("Vorheriger {}", unit()) on:click=move |_| step(-1)>
                         <Icon glyph=Glyph::ChevronLeft size=18 />
                     </button>
@@ -581,6 +573,7 @@ fn DayPanel(selected: RwSignal<NaiveDate>) -> impl IntoView {
                     <label class="field"><span class="cal-form-label">"Von"</span><input type="time" aria-label="Von" bind:value=start /></label>
                     <label class="field"><span class="cal-form-label">"Bis"</span><input type="time" aria-label="Bis" bind:value=end /></label>
                 </div>
+                <crate::components::time_quick::TimeQuick value=start />
                 <div class="cal-form-actions">
                     <label class="field">
                         <span class="sr-only">"Wiederholen"</span>
