@@ -151,36 +151,18 @@ pub fn TasksPage() -> impl IntoView {
         })
     };
 
-    // "Alles": open tasks and events sorted by date, then tasks without a date
+    // "Alles": open tasks and events of ALL Bereiche (Privat + Arbeit), sorted by
+    // date, then tasks without a date. Ignores the Bereich switch and the filter.
     let all_groups = move || {
-        let a = area.get();
-        let tasks: Vec<Task> = store.tasks.with(|ts| {
-            ts.iter()
-                .filter(|t| store.in_space(t) && store.matches(t, a.as_deref()))
-                .cloned()
-                .collect()
-        });
-        let events: Vec<_> = store.events.with(|es| {
-            es.iter()
-                .filter(|e| {
-                    store.category_in_space(e.category.as_deref())
-                        && a.as_deref().is_none_or(|f| {
-                            e.category.as_deref().is_some_and(|c| {
-                                store.profile.with(|p| p.category_matches(c, Some(f)))
-                            })
-                        })
-                })
-                .cloned()
-                .collect()
-        });
+        let tasks: Vec<Task> = store.tasks.with(|ts| ts.to_vec());
+        let events: Vec<_> = store.events.with(|es| es.to_vec());
         all_by_date(&events, &tasks, crate::time::today(), 120)
     };
     let undated = move || {
-        let a = area.get();
         store.tasks.with(|ts| {
             open_todos(ts, None)
                 .into_iter()
-                .filter(|t| t.due.is_none() && store.in_space(t) && store.matches(t, a.as_deref()))
+                .filter(|t| t.due.is_none())
                 .cloned()
                 .collect::<Vec<_>>()
         })
@@ -227,7 +209,7 @@ pub fn TasksPage() -> impl IntoView {
                     {tab(View::Done, "Erledigt", Box::new(done_count))}
                     {tab(View::Trash, "Papierkorb", Box::new(trash_count))}
                 </div>
-                <Show when=move || view_tab.get() != View::Trash>
+                <Show when=move || !matches!(view_tab.get(), View::Trash | View::All)>
                     <AreaFilter area=area />
                 </Show>
                 <Show when=move || { view_tab.get() == View::Trash && trash_count() > 0 }>

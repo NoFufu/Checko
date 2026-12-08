@@ -5,7 +5,7 @@
 //!   "nächsten/kommenden montag", "nächste woche", "in 3 tagen", "in 2 wochen",
 //!   "24.11.", "24.11.2026", "24.11.26" – optional preceded by "am", "bis", "ab"
 //! - times: "14:00", "9:30", "14 uhr", "14uhr", "um 14", "um 14:30"
-//! - priority: "!1" … "!4" or "p1" … "p4"
+//! - priority: "!1" … "!5" or "p1" … "p5" (5 = kein Druck)
 //! - category: the first "#wort" files the task under that area (an existing
 //!   one, matched case-insensitively, or a new one); further "#wörter" are tags
 //!
@@ -138,6 +138,7 @@ fn priority(w: &str) -> Option<Priority> {
         "!2" | "p2" => Some(Priority::P2),
         "!3" | "p3" => Some(Priority::P3),
         "!4" | "p4" => Some(Priority::P4),
+        "!5" | "p5" => Some(Priority::P5),
         _ => None,
     }
 }
@@ -388,6 +389,12 @@ mod tests {
     fn p(s: &str) -> ParsedTask {
         let areas: Vec<String> = crate::AREAS.iter().map(|a| a.to_string()).collect();
         parse_quick_add(s, today(), &areas)
+    }
+
+    #[test]
+    fn no_pressure_priority() {
+        assert_eq!(p("Lesen !5").priority, Some(Priority::P5));
+        assert!(Priority::P5 > Priority::P4);
     }
 
     #[test]

@@ -26,6 +26,7 @@ pub mod task_detail;
 pub mod task_form;
 pub mod task_item;
 pub mod theme;
+pub mod time_quick;
 pub mod toast;
 pub mod topbar;
 pub mod ui;

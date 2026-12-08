@@ -31,7 +31,7 @@ pub enum TaskStatus {
     Done,
 }
 
-/// P1 (most urgent) to P4.
+/// P1 (most urgent) to P5 (no pressure).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 pub enum Priority {
     P1,
@@ -39,6 +39,8 @@ pub enum Priority {
     P3,
     #[default]
     P4,
+    /// "Kein Druck" (grün), noch ruhiger als „Normal“.
+    P5,
 }
 
 impl Priority {
@@ -48,6 +50,7 @@ impl Priority {
             Priority::P2 => 3,
             Priority::P3 => 2,
             Priority::P4 => 1,
+            Priority::P5 => 1,
         }
     }
 }
