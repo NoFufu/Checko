@@ -39,7 +39,13 @@ pub fn repeat_from(v: &str) -> Option<Recurrence> {
     }
 }
 
-const PRIORITIES: [Priority; 5] = [Priority::P5, Priority::P4, Priority::P3, Priority::P2, Priority::P1];
+const PRIORITIES: [Priority; 5] = [
+    Priority::P5,
+    Priority::P4,
+    Priority::P3,
+    Priority::P2,
+    Priority::P1,
+];
 
 /// Side panel with everything about one task (like Microsoft To Do):
 /// title, urgency, due date + time with quick moves, categories, steps, notes.
