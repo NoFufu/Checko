@@ -99,7 +99,7 @@ pub fn TechPage() -> impl IntoView {
                         }
                     ></textarea>
                     <div class="tech-actions">
-                        <span class="text-sm text-muted">"Datum und Uhrzeit werden automatisch gespeichert."</span>
+                        <span class="text-sm text-muted">"Datum und Uhrzeit automatisch."</span>
                         <button
                             type="button"
                             class="btn btn-primary"
@@ -168,7 +168,7 @@ pub fn TechPage() -> impl IntoView {
                     on:toggle=move |_| rooms_text.set(store.profile.with_untracked(|p| p.tech_room_list().join("\n")))
                 >
                     <summary class="tech-sum">"Räume bearbeiten"</summary>
-                    <p class="text-sm text-muted">"Ein Raum pro Zeile. Die Zahl in eckigen Klammern sind die Plätze."</p>
+                    <p class="text-sm text-muted">"Ein Raum pro Zeile, Plätze in [ ]."</p>
                     <textarea
                         class="tech-text"
                         rows="8"

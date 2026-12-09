@@ -141,10 +141,6 @@ pub fn TodayPage() -> impl IntoView {
                                     <p class="empty-line">
                                         {move || if counts().0 > 0 { "Alles erledigt für heute." } else { "Heute nichts geplant." }}
                                     </p>
-                                    <button type="button" class="btn btn-outline" on:click=move |_| store.quick_add_open.set(true)>
-                                        <Icon glyph=Glyph::Add size=16 />
-                                        "Aufgabe anlegen"
-                                    </button>
                                 </div>
                             }
                         >

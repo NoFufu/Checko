@@ -208,7 +208,7 @@ pub fn TasksPage() -> impl IntoView {
                         <Grouped
                             items=Signal::derive(list)
                             sortable=true
-                            empty="Nichts offen. Füge oben etwas hinzu!"
+                            empty="Nichts offen."
                         />
                     </div>
                     <div class="task-col side-col">
@@ -218,7 +218,7 @@ pub fn TasksPage() -> impl IntoView {
                         <Grouped
                             items=Signal::derive(appointments)
                             sortable=false
-                            empty="Keine Termine. Alles mit Uhrzeit landet hier."
+                            empty="Keine Termine."
                         />
                         <Show when=has_mail>
                             <div class="mail-head">
@@ -255,7 +255,7 @@ pub fn TasksPage() -> impl IntoView {
                 <div class="planned">
                     <Show
                         when=move || planned_count() != 0
-                        fallback=|| view! { <section class="panel"><p class="empty-line px-3">"Nichts geplant. Gib einer Aufgabe ein Datum, z. B. „Steuer machen nächste Woche“."</p></section> }
+                        fallback=|| view! { <section class="panel"><p class="empty-line px-3">"Nichts geplant."</p></section> }
                     >
                         <For
                             each=planned
@@ -298,7 +298,7 @@ pub fn TasksPage() -> impl IntoView {
                             when=move || !list().is_empty()
                             fallback=move || {
                                 let text = match view_tab.get() {
-                                    View::Open | View::Planned => "Keine offenen To-dos. Füge oben eins hinzu!",
+                                    View::Open | View::Planned => "Keine offenen To-dos.",
                                     View::Done => "Noch nichts erledigt. Das erste Häkchen wartet!",
                                     View::Trash => "Der Papierkorb ist leer.",
                                 };

@@ -60,7 +60,7 @@ pub fn ShoppingPage() -> impl IntoView {
                 <section class="panel list-panel">
                     <Show
                         when=move || !history().is_empty()
-                        fallback=|| view! { <p class="empty-line px-3">"Noch nichts gekauft. Abgehakte Sachen landen hier."</p> }
+                        fallback=|| view! { <p class="empty-line px-3">"Noch nichts gekauft."</p> }
                     >
                         <ul class="task-list">
                             {move || history()

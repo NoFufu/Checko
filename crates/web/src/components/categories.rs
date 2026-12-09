@@ -373,7 +373,7 @@ fn GroupManager() -> impl IntoView {
                     on:blur=move |_| { let v = new_group.get_untracked(); if !v.trim().is_empty() { store.add_group(&v); new_group.set(String::new()); } } />
                 <button type="submit" class="btn btn-outline btn-sm">"Anlegen"</button>
             </form>
-            <p class="text-sm text-muted">"Danach bei jeder Kategorie unten die Überkategorie wählen."</p>
+            <p class="text-sm text-muted">"Danach bei jeder Kategorie die Überkategorie wählen."</p>
         </div>
     }
 }
