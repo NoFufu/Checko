@@ -290,7 +290,10 @@ impl Store {
         }
         let mut t = Task::new(title, now());
         t.priority = new.priority;
-        t.area = new.area.filter(|a| !a.trim().is_empty()).or_else(|| self.default_category());
+        t.area = new
+            .area
+            .filter(|a| !a.trim().is_empty())
+            .or_else(|| self.default_category());
         t.due = new.due;
         t.due_time = new.time;
         t.tags = new.tags;
