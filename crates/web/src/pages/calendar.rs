@@ -691,7 +691,7 @@ fn Agenda(selected: RwSignal<NaiveDate>) -> impl IntoView {
         <section class="panel cal-agenda" aria-label="Agenda">
             <Show
                 when=move || !groups().is_empty()
-                fallback=|| view! { <p class="empty-line">"In den nächsten 30 Tagen ist nichts geplant."</p> }
+                fallback=|| view! { <p class="empty-line">"Nichts geplant."</p> }
             >
                 {move || groups()
                     .into_iter()

@@ -106,12 +106,12 @@ pub fn SettingsPage() -> impl IntoView {
             <Show when=move || tab.get() == Tab::Bereiche>
                 <section class="panel settings-section">
                     <h2 class="section-head"><Icon glyph=Glyph::Tasks size=18 />"Bereiche"</h2>
-                    <p class="text-sm text-muted">"Welche Kategorie in welchen Bereich gehört."</p>
+                    <p class="text-sm text-muted">"Kategorie → Bereich."</p>
                     <crate::components::categories::SpaceManager />
                 </section>
                 <section class="panel settings-section">
                     <h2 class="section-head"><Icon glyph=Glyph::Pin size=18 />"Kategorien"</h2>
-                    <p class="text-sm text-muted">"Umbenennen, Emoji und Farbe wählen oder löschen. Gilt für alle Aufgaben und Termine."</p>
+                    <p class="text-sm text-muted">"Umbenennen, Symbol, Farbe, Löschen."</p>
                     <div class="look-row"><span class="text-sm font-semibold">"Darstellung"</span><crate::components::categories::LookSwitch /></div>
                     <crate::components::categories::CategoryManager />
                 </section>
@@ -125,7 +125,7 @@ pub fn SettingsPage() -> impl IntoView {
                 <NotifySetup />
                 <section class="panel settings-section">
                     <h2 class="section-head"><Icon glyph=Glyph::Calendar size=18 />"Kalender importieren"</h2>
-                    <p class="text-sm text-muted">"Outlook-Kalender als .ics-Datei oder Outlook-Datendatei (.pst). Die Datei bleibt auf deinem Gerät. Auch direkt im Kalender möglich."</p>
+                    <p class="text-sm text-muted">"Outlook-Kalender (.ics) oder Datendatei (.pst), bleibt auf deinem Gerät."</p>
                     <crate::components::data_tools::IcsImport />
                     <crate::components::data_tools::ImportList />
                 </section>
@@ -172,7 +172,7 @@ pub fn SettingsPage() -> impl IntoView {
 
                 <section class="panel settings-section">
                     <h2 class="section-head"><Icon glyph=Glyph::Notes size=18 />"Datensicherung"</h2>
-                    <p class="text-sm text-muted">"Alles als Datei sichern und bei Bedarf wieder einspielen."</p>
+                    <p class="text-sm text-muted">"Alles als Datei sichern und wieder einspielen."</p>
                     <crate::components::data_tools::BackupTools />
                 </section>
 
@@ -255,8 +255,7 @@ fn ExtensionSetup() -> impl IntoView {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Add size=18 />"Erweiterung „In TuuDoo merken“"</h2>
             <p class="text-sm text-muted">
-                "Für Chrome und Edge am PC: In Gmail erscheint neben dem Betreff ein Knopf, der aus der Mail eine Aufgabe mit Link macht. "
-                "Auf jeder anderen Seite (auch Outlook im Web) geht es über das TuuDoo-Symbol oder die rechte Maustaste."
+                "Chrome/Edge am PC: Knopf neben dem Gmail-Betreff, sonst Symbol oder rechte Maustaste (auch Outlook im Web)."
             </p>
             <ol class="widget-steps">
                 <li><a href=zip download>"Erweiterung herunterladen (ZIP)"</a>" und entpacken."</li>

@@ -642,7 +642,7 @@ fn EventBody(event: checko_core::Event) -> impl IntoView {
 
         <div class="drawer-foot">
             <span class="text-sm text-muted">
-                {if event.recurrence.is_some() { "Wiederholt sich – Änderungen gelten für alle Termine." } else { "Termin" }}
+                {event.recurrence.is_some().then_some("Serie: Änderungen gelten für alle Termine.")}
             </span>
             <button type="button" class="btn btn-outline btn-sm" on:click=move |_| store.event_to_task(id)>
                 <Icon glyph=Glyph::Tasks size=14 />

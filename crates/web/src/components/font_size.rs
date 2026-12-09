@@ -40,7 +40,7 @@ pub fn FontSizeSetting() -> impl IntoView {
     view! {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Notes size=18 />"Schriftgröße"</h2>
-            <p class="text-sm text-muted">"Gilt nur für dieses Gerät. Kleiner heißt: mehr passt auf den Bildschirm."</p>
+            <p class="text-sm text-muted">"Nur für dieses Gerät."</p>
             <div class="space-switch" role="group" aria-label="Schriftgröße wählen">
                 <ToggleGroup>
                     {SIZES
