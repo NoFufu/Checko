@@ -279,8 +279,10 @@ pub fn chime() {
             osc.frequency().set_value(freq);
             let start = t + i as f64 * 0.18;
             gain.gain().set_value_at_time(0.0001, start)?;
-            gain.gain().exponential_ramp_to_value_at_time(0.25, start + 0.02)?;
-            gain.gain().exponential_ramp_to_value_at_time(0.0001, start + 0.5)?;
+            gain.gain()
+                .exponential_ramp_to_value_at_time(0.25, start + 0.02)?;
+            gain.gain()
+                .exponential_ramp_to_value_at_time(0.0001, start + 0.5)?;
             osc.connect_with_audio_node(&gain)?;
             gain.connect_with_audio_node(&ctx.destination())?;
             osc.start_with_when(start)?;
