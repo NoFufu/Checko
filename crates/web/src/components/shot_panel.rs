@@ -248,9 +248,9 @@ pub fn ShotPanel(
             </div>
             <p class="shot-hint">
                 {if create_in.is_some() {
-                    "Füge ein Bild mit Strg+V ein, zieh ein Bild oder den Tagesplan (PDF) hierher oder wähle eine Datei. Raum, Uhrzeit und Technik werden daraus gelesen, die Datei bleibt auf deinem Gerät."
+                    "Bild oder Tagesplan (PDF) einfügen (Strg+V), hierher ziehen oder wählen."
                 } else {
-                    "Füge ein Bild mit Strg+V ein, zieh es hierher oder wähle eine Datei. Raum, Uhrzeit und Technik werden daraus gelesen, das Bild bleibt auf deinem Gerät."
+                    "Bild einfügen (Strg+V), hierher ziehen oder wählen."
                 }}
             </p>
             <div class="shot-thumbs">

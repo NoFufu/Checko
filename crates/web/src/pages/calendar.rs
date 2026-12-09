@@ -625,10 +625,11 @@ pub(super) fn AgendaRow(item: CalendarItem) -> impl IntoView {
             <span class="flex-1 min-w-0">
                 <span class="block font-medium agenda-name">{item.title.clone()}</span>
                 <span class="block text-sm text-muted">
-                    {if item.appointment { "Termin" } else { "Aufgabe" }}
-                    {item.category.clone().map(|c| format!(" · {c}"))}
-                    {item.repeats.then_some(" · wiederholt sich")}
-                    {checko_core::all_reminds(item.remind, &item.remind_more).first().map(|m| format!(" · Erinnerung {}", checko_core::remind_label(*m)))}
+                    {[
+                        item.category.clone(),
+                        item.repeats.then(|| "wiederholt sich".to_string()),
+                        checko_core::all_reminds(item.remind, &item.remind_more).first().map(|m| format!("Erinnerung {}", checko_core::remind_label(*m))),
+                    ].into_iter().flatten().collect::<Vec<_>>().join(" · ")}
                 </span>
             </span>
             {{
