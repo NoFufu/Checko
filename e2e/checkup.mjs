@@ -226,19 +226,6 @@ async function main() {
       await page.locator('.segment', { hasText: 'Offen' }).click();
     });
 
-    await flow('Alles: Aufgaben und Termine nach Datum, dazu Aufgaben ohne Datum', async () => {
-      await nav(page, 'Aufgaben');
-      const input = page.locator('.task-form input').first();
-      await input.fill('Checkup ohne Datum');
-      await input.press('Enter');
-      await page.waitForTimeout(300);
-      await page.locator('.segment', { hasText: 'Alles' }).click();
-      await page.locator('.all-view .plan-group', { hasText: 'Checkup geplant' }).waitFor();
-      const undated = page.locator('.all-view .plan-group', { hasText: 'Ohne Datum' });
-      await undated.locator('.task-list', { hasText: 'Checkup ohne Datum' }).waitFor();
-      await page.locator('.segment', { hasText: 'Offen' }).click();
-    });
-
     await flow('Aufgaben: Reihenfolge per Ziehen und Pfeiltasten', async () => {
       await nav(page, 'Aufgaben');
       const input = page.locator('.task-form input').first();

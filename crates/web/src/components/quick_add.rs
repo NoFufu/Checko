@@ -20,11 +20,18 @@ pub fn QuickAddDialog() -> impl IntoView {
         if q.trim().chars().count() < 2 {
             return Vec::new();
         }
-        store.tasks.with(|t| {
-            store
-                .notes
-                .with(|n| store.shopping.with(|s| search(&q, t, n, s, 8)))
-        })
+        // only what belongs to the chosen Bereich
+        let sp = store.space.get();
+        let tasks: Vec<_> = store.tasks.with(|t| {
+            t.iter()
+                .filter(|t| t.is_mail() || store.in_space(t))
+                .cloned()
+                .collect()
+        });
+        let notes: Vec<_> = store
+            .notes
+            .with(|n| n.iter().filter(|n| n.in_space(&sp)).cloned().collect());
+        store.shopping.with(|s| search(&q, &tasks, &notes, s, 8))
     };
 
     // forget a day picked in the calendar once the dialog closes
