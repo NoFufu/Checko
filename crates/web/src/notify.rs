@@ -261,7 +261,35 @@ fn announce(store: Store, r: DueReminder) {
         }
     });
     let body = r.body();
+    chime();
     leptos::task::spawn_local(async move { show(&r.title, &body, &r.key).await });
+}
+
+/// Short two-note chime for a reminder card (the open app). The browser only
+/// allows sound after the person has clicked or typed in TuuDoo once.
+pub fn chime() {
+    let _ = (|| -> Result<(), JsValue> {
+        let ctx = web_sys::AudioContext::new()?;
+        let _ = ctx.resume();
+        let t = ctx.current_time();
+        for (i, freq) in [880.0_f32, 1318.5].into_iter().enumerate() {
+            let osc = ctx.create_oscillator()?;
+            let gain = ctx.create_gain()?;
+            osc.set_type(web_sys::OscillatorType::Sine);
+            osc.frequency().set_value(freq);
+            let start = t + i as f64 * 0.18;
+            gain.gain().set_value_at_time(0.0001, start)?;
+            gain.gain()
+                .exponential_ramp_to_value_at_time(0.25, start + 0.02)?;
+            gain.gain()
+                .exponential_ramp_to_value_at_time(0.0001, start + 0.5)?;
+            osc.connect_with_audio_node(&gain)?;
+            gain.connect_with_audio_node(&ctx.destination())?;
+            osc.start_with_when(start)?;
+            osc.stop_with_when(start + 0.55)?;
+        }
+        Ok(())
+    })();
 }
 
 /// Look up a reminder by its key (card list first, then the stored task / event).
