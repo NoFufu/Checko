@@ -59,6 +59,9 @@ pub fn QuickAddDialog() -> impl IntoView {
                 >
                     <div class="dialog-head">
                         <h2 class="font-semibold">"Hinzufügen oder suchen"</h2>
+                        <span class="space-badge" data-space=move || store.space.get().to_lowercase() title="Neue Einträge landen in diesem Bereich">
+                            {move || format!("in {}", store.current_space())}
+                        </span>
                         <span class="text-sm text-muted">"Enter speichert · Esc schließt"</span>
                     </div>
                     <TaskForm

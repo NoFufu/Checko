@@ -305,6 +305,25 @@ async function main() {
       await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
     });
 
+    await flow('Bereich: Eintrag ohne Kategorie bleibt im gewählten Bereich', async () => {
+      await nav(page, 'Aufgaben');
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
+      const input = page.locator('.task-form input').first();
+      await input.fill('Checkup ohne Kategorie');
+      await input.press('Enter');
+      await page.waitForTimeout(300);
+      await page.locator('.task-row', { hasText: 'Checkup ohne Kategorie' }).first().waitFor();
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
+      await page.waitForTimeout(200);
+      expect(await page.locator('.task-row', { hasText: 'Checkup ohne Kategorie' }).count() === 0, 'Arbeit-Eintrag ohne Kategorie landet in Privat');
+      // Hinzufügen-Dialog nennt den Bereich
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
+      await page.keyboard.press('Control+k');
+      await page.locator('.dialog .space-badge', { hasText: 'Arbeit' }).waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
+    });
+
     await flow('Fortschritt: Ring zeigt heute erledigt / Tagesziel', async () => {
       await nav(page, 'Heute');
       const ring = page.locator('.play-zone .goal-ring');
