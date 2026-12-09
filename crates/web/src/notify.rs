@@ -79,12 +79,12 @@ pub fn ask_permission_now() -> Option<js_sys::Promise> {
     }
 }
 
-/// Wait for a prompt started with `ask_permission_now` (max. 60 s).
+/// Wait for a prompt started with `ask_permission_now` (max. 15 s).
 pub async fn wait_permission(pending: Option<js_sys::Promise>) -> NotificationPermission {
     // already decided: asking again can hang in installed app windows
     if let Some(p) = pending {
         // a dismissed or quiet prompt can stay open for a long time
-        let _ = within(p, 60_000).await;
+        let _ = within(p, 15_000).await;
     }
     permission()
 }
@@ -486,14 +486,14 @@ pub async fn enable_push(
     pending: Option<js_sys::Promise>,
     step: impl Fn(&'static str),
 ) -> Result<(), String> {
-    step("Frage nach Erlaubnis … (Hinweis oben im Browser / auf dem Bildschirm bestätigen)");
+    step("Bitte „Zulassen“ wählen …");
     match wait_permission(pending).await {
         NotificationPermission::Granted => {}
         NotificationPermission::Denied => {
-            return Err("Benachrichtigungen sind für TuuDoo blockiert. Bitte in den Browser-/iPhone-Einstellungen für TuuDoo erlauben und noch einmal tippen.".into());
+            return Err("Blockiert. Im Browser links neben der Adresse (Schloss) „Benachrichtigungen: Zulassen“ wählen, dann noch einmal tippen.".into());
         }
         _ => {
-            return Err("Die Erlaubnis-Abfrage wurde nicht beantwortet. Auf dem iPhone muss TuuDoo vom Home-Bildschirm gestartet sein; dann noch einmal tippen und „Erlauben“ wählen.".into());
+            return Err("Keine Antwort auf die Abfrage. Oben links neben der Adresse auf das Glocken-/Schloss-Symbol klicken und „Zulassen“ wählen (iPhone: TuuDoo vom Home-Bildschirm starten). Dann noch einmal tippen.".into());
         }
     }
     let sync = Sync::get();

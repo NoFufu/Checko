@@ -606,33 +606,25 @@ fn NotifySetup() -> impl IntoView {
             )
             .await;
             msg.set(Some(match r {
-                Ok(how) => format!(
-                    "Gesendet ({how}). Nichts gesehen? Dann blockiert Windows/der Browser die Anzeige: \
-                     „Nicht stören“ bzw. Fokus aus, und im Browser beim Schloss-Symbol links neben der Adresse \
-                     „Benachrichtigungen: Zulassen“ prüfen."
-                ),
+                Ok(_) => "Gesendet. Nichts gesehen? Windows „Nicht stören“ bzw. Fokus ausschalten."
+                    .into(),
                 Err(e) => e,
             }));
         })
     };
     let ios_tab = crate::notify::ios_tab();
     let delayed = move |secs: u32| {
-        msg.set(Some(format!(
-            "✓ TuuDoo erinnert in {} Min., solange es geöffnet ist.\nServer wird gefragt …",
-            secs / 60
-        )));
+        msg.set(Some("Test läuft …".into()));
         leptos::task::spawn_local(async move {
             msg.set(Some(crate::notify::delayed_test(secs).await));
         });
     };
     let server_test = move |_| {
         busy.set(true);
-        msg.set(Some(
-            "Server schickt einen Test … (schläft er, dauert es bis zu einer Minute)".into(),
-        ));
+        msg.set(Some("Server wird gefragt (bis zu 1 Min.) …".into()));
         leptos::task::spawn_local(async move {
             msg.set(Some(match crate::notify::server_test().await {
-                Ok(r) => format!("{r}\nKommt nichts an, obwohl „gesendet“ dasteht: Windows-„Nicht stören“/Fokus prüfen."),
+                Ok(r) => r,
                 Err(e) => e,
             }));
             busy.set(false);
@@ -640,47 +632,38 @@ fn NotifySetup() -> impl IntoView {
     };
     let status = move || {
         if ios_tab {
-            return "Im Safari-Tab erlaubt das iPhone keine Benachrichtigungen. So geht's: unten auf Teilen (□↑) → „Zum Home-Bildschirm“ → TuuDoo über das neue Symbol öffnen und hier auf „Erinnerungen aktivieren“ tippen.";
+            return "iPhone: Teilen (□↑) → „Zum Home-Bildschirm“, dann TuuDoo von dort öffnen.";
         }
         match (perm.get(), push.get(), signed_in()) {
-        (P::Granted, true, _) => "An – auch wenn TuuDoo geschlossen ist.",
-        (P::Granted, false, true) => "An, solange TuuDoo geöffnet ist. Tippe auf „Aktivieren“ für Erinnerungen bei geschlossener App.",
-        (P::Granted, false, false) => "An, solange TuuDoo geöffnet ist. Mit Sync-Konto kommen sie auch bei geschlossener App.",
-        (P::Denied, _, _) => "Blockiert – in den Browser- bzw. iPhone-Einstellungen für TuuDoo erlauben.",
-        _ => "Noch aus.",
-    }
+            (P::Granted, true, _) => "An – auch bei geschlossener App.",
+            (P::Granted, false, true) => "An, solange TuuDoo offen ist.",
+            (P::Granted, false, false) => {
+                "An, solange TuuDoo offen ist (mit Konto auch bei geschlossener App)."
+            }
+            (P::Denied, _, _) => "Blockiert – im Browser für TuuDoo erlauben.",
+            _ => "Aus.",
+        }
     };
     view! {
         <section class="panel settings-section">
             <h2 class="section-head"><Icon glyph=Glyph::Bell size=18 />"Erinnerungen"</h2>
-            <p class="text-sm text-muted">
-                "Bei Terminen und Aufgaben unter „Erinnerung“ einstellen, wann TuuDoo Bescheid gibt (z. B. 15 Min. vorher). "
-                "Auf dem iPhone funktioniert das nur mit TuuDoo auf dem Home-Bildschirm (Teilen → Zum Home-Bildschirm)."
-            </p>
             <p class="notify-status" class:on=move || perm.get() == P::Granted>{status}</p>
             <div class="flex flex-wrap items-center gap-2">
                 <Show when=move || !ios_tab && !(perm.get() == P::Granted && (push.get() || !signed_in()))>
                     <button type="button" class="btn btn-primary" disabled=move || busy.get() on:click=enable>
-                        {move || if busy.get() { step.get().unwrap_or("Einen Moment …") } else { "Erinnerungen aktivieren" }}
+                        {move || if busy.get() { step.get().unwrap_or("Einen Moment …") } else { "Aktivieren" }}
                     </button>
                 </Show>
                 <Show when=move || perm.get() == P::Granted>
-                    <button type="button" class="btn btn-outline" on:click=test>"Test-Benachrichtigung"</button>
-                </Show>
-                <Show when=move || perm.get() == P::Granted>
-                    <button type="button" class="btn btn-outline" on:click=move |_| delayed(60)>"Test in 1 Min."</button>
-                    <button type="button" class="btn btn-outline" on:click=move |_| delayed(120)>"Test in 2 Min."</button>
+                    <span class="text-sm text-muted">"Test:"</span>
+                    <button type="button" class="btn btn-outline" on:click=test>"Jetzt"</button>
+                    <button type="button" class="btn btn-outline" on:click=move |_| delayed(60)>"1 Min."</button>
                 </Show>
                 <Show when=move || perm.get() == P::Granted && signed_in()>
-                    <button type="button" class="btn btn-outline" disabled=move || busy.get() on:click=server_test>"Test über den Server"</button>
+                    <button type="button" class="btn btn-outline" disabled=move || busy.get() on:click=server_test>"Über Server"</button>
                 </Show>
             </div>
             {move || msg.get().map(|m| view! { <p class="text-sm mt-2 notify-msg">{m}</p> })}
-            <p class="text-sm text-muted mt-2">
-                "Kommt der Test am Arbeits-PC nicht an, sperrt vermutlich die Firma den Push-Dienst des Browsers. "
-                "Dann gilt: Ist TuuDoo offen, erscheinen Erinnerungen wie gewohnt, und was zwischendurch fällig wurde (bis 12 Stunden), "
-                "zeigt TuuDoo beim nächsten Öffnen als Karte. Die Erinnerungen stehen außerdem im Outlook-Abo (siehe „In Outlook anzeigen“)."
-            </p>
         </section>
     }
 }
