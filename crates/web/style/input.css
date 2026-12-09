@@ -2006,3 +2006,9 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 /* Kalender: Titel nicht mitten im Wort trennen, Seitenfenster lesbarer */
 .page-cal .cal-title, .page-cal .agenda-name, .page-cal .cal-chip { hyphens: manual; overflow-wrap: anywhere; }
 .page-cal .cal-side .cal-time { white-space: nowrap; }
+
+/* Bereich klar erkennbar: schmaler Streifen ganz oben in der Farbe des Bereichs
+   (Privat = Orange, Arbeit = Rot) und ein Hinweis im Hinzufügen-Dialog. */
+body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: var(--accent); z-index: 60; pointer-events: none; }
+.space-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--accent-text); margin-right: auto; margin-left: 0.6rem; }
+.space-badge::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--accent); }

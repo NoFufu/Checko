@@ -290,7 +290,7 @@ impl Store {
         }
         let mut t = Task::new(title, now());
         t.priority = new.priority;
-        t.area = new.area;
+        t.area = new.area.filter(|a| !a.trim().is_empty()).or_else(|| self.default_category());
         t.due = new.due;
         t.due_time = new.time;
         t.tags = new.tags;
@@ -304,20 +304,23 @@ impl Store {
         t.tech = new.tech;
         t.notes = new.notes;
         t.images = new.images;
-        // Confirm where the task went when it is not for today.
-        if let Some(d) = t.due.filter(|d| *d != today()) {
-            let mut when = crate::time::due_label(d, today());
-            if let Some(time) = t.due_time {
-                when.push_str(&format!(" · {}", time.format("%H:%M")));
-            }
-            self.notify(format!("Eingetragen für {when}"), None);
-        }
         // A brand-new category belongs to the Bereich you are in.
         if let Some(c) = t.categories().first().map(|c| c.to_string()) {
             if !self.areas().iter().any(|a| a.eq_ignore_ascii_case(&c)) {
                 let sp = self.space.get_untracked();
                 self.set_space_for_top(&c, &sp);
             }
+        }
+        // Say so when the entry lands in the other Bereich (e.g. a Privat category while in Arbeit).
+        let landed = self.profile.with(|p| p.task_space(&t));
+        if !landed.eq_ignore_ascii_case(&self.current_space()) {
+            self.notify(format!("Eingetragen in {landed}"), None);
+        } else if let Some(d) = t.due.filter(|d| *d != today()) {
+            let mut when = crate::time::due_label(d, today());
+            if let Some(time) = t.due_time {
+                when.push_str(&format!(" · {}", time.format("%H:%M")));
+            }
+            self.notify(format!("Eingetragen für {when}"), None);
         }
         self.tasks.update(|ts| ts.push(t));
     }
@@ -352,6 +355,29 @@ impl Store {
         let sp = self.space.get();
         self.profile
             .with(|p| p.category_space(category).eq_ignore_ascii_case(&sp))
+    }
+
+    /// Category for new entries without one: while a Bereich other than the
+    /// first is chosen, the Bereich itself (so the entry shows up there).
+    /// Not in the calendar's "Beide" view.
+    pub fn default_category(&self) -> Option<String> {
+        if self.cal_both.get_untracked() && self.on_calendar() {
+            return None;
+        }
+        let sp = self.current_space();
+        self.profile.with(|p| {
+            if p.category_space(None).eq_ignore_ascii_case(&sp) {
+                None
+            } else {
+                Some(sp)
+            }
+        })
+    }
+
+    fn on_calendar(&self) -> bool {
+        web_sys::window()
+            .and_then(|w| w.location().pathname().ok())
+            .is_some_and(|p| p.trim_end_matches('/').ends_with("/kalender"))
     }
 
     /// Top-level entries of the category filter: Überkategorien, then
@@ -662,6 +688,10 @@ impl Store {
     pub fn add_event(&self, e: Event) {
         if e.title.is_empty() {
             return;
+        }
+        let mut e = e;
+        if e.category.as_deref().is_none_or(|c| c.trim().is_empty()) {
+            e.category = self.default_category();
         }
         self.events.update(|es| es.push(e));
     }
