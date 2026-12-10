@@ -7,7 +7,6 @@ use leptos_router::hooks::use_query_map;
 
 use crate::components::ui::alert_dialog::AlertDialog;
 use crate::components::{
-    area_filter::AreaFilter,
     icon::{Glyph, Icon},
     sortable,
     task_form::TaskForm,
@@ -185,7 +184,13 @@ pub fn TasksPage() -> impl IntoView {
                     {tab(View::Trash, "Papierkorb", Box::new(trash_count))}
                 </div>
                 <Show when=move || view_tab.get() != View::Trash>
-                    <AreaFilter area=area />
+                    <Show when=move || area.get().is_some()>
+                        <button type="button" class="filter-pill" title="Filter aufheben" on:click=move |_| area.set(None)>
+                            {move || area.get().unwrap_or_default()}
+                            <span aria-hidden="true">"✕"</span>
+                            <span class="sr-only">"Filter aufheben"</span>
+                        </button>
+                    </Show>
                 </Show>
                 <Show when=move || { view_tab.get() == View::Trash && trash_count() > 0 }>
                     <button type="button" class="btn btn-outline" on:click=move |_| confirm_empty.set(true)>
@@ -203,23 +208,25 @@ pub fn TasksPage() -> impl IntoView {
             </div>
 
             <Show when=move || view_tab.get() == View::Open>
-                <div class="task-columns split">
+                <div class="task-columns">
                     <div class="task-col">
                         <Grouped
                             items=Signal::derive(list)
                             sortable=true
                             empty="Nichts offen."
                         />
-                    </div>
-                    <div class="task-col side-col">
-                        <h2 class="list-heading list-heading-main">
-                            "Termine"
-                        </h2>
-                        <Grouped
-                            items=Signal::derive(appointments)
-                            sortable=false
-                            empty="Keine Termine."
-                        />
+                        <Show when=move || !appointments().is_empty()>
+                            <h2 class="list-heading list-heading-main">
+                                "Termine"
+                                <span class="count">{move || appointments().len()}</span>
+                            </h2>
+                            <Grouped
+                                items=Signal::derive(appointments)
+                                sortable=false
+                                empty=""
+                                flat=true
+                            />
+                        </Show>
                         <Show when=has_mail>
                             <div class="mail-head">
                                 <h2 class="list-heading list-heading-main">
@@ -244,7 +251,8 @@ pub fn TasksPage() -> impl IntoView {
                             <Grouped
                                 items=Signal::derive(mails)
                                 sortable=false
-                                empty="Keine Mails in diesem Bereich."
+                                empty=""
+                                flat=true
                             />
                         </Show>
                     </div>
@@ -331,7 +339,14 @@ type SubGroups = Vec<(String, Vec<Task>)>;
 /// Tasks ordered like the sidebar: Überkategorie, inside it first the tasks
 /// without subcategory, then one group per subcategory.
 #[component]
-fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> impl IntoView {
+fn Grouped(
+    items: Signal<Vec<Task>>,
+    sortable: bool,
+    empty: &'static str,
+    /// one plain list, no category headings
+    #[prop(optional)]
+    flat: bool,
+) -> impl IntoView {
     let store = expect_context::<Store>();
     let groups = move || {
         let tops = store.space_tops();
@@ -372,12 +387,16 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
             when=move || !items.with(|v| v.is_empty())
             fallback=move || view! { <section class="panel list-panel"><p class="empty-line px-3">{empty}</p></section> }
         >
-            {move || groups().into_iter().map(|(name, n, direct, subs)| {
-                let has_subs = !subs.is_empty();
+            {move || if flat { Some(list(items.get(), Vec::new())) } else { None }}
+            {move || (!flat).then(|| {
+                let all = groups();
+                // the Überkategorie is named once: with a single group it is
+                // already clear from the sidebar and the Privat/Arbeit switch
+                let show_top = all.len() > 1;
+                all.into_iter().map(|(name, n, direct, subs)| {
                 let top = name.clone();
                 let direct_view = (!direct.is_empty()).then(|| view! {
                     <div class="cat-sub">
-                        {has_subs.then(|| view! { <h3 class="sub-heading">"Allgemein"</h3> })}
                         {list(direct, vec![top.clone()])}
                     </div>
                 });
@@ -395,16 +414,18 @@ fn Grouped(items: Signal<Vec<Task>>, sortable: bool, empty: &'static str) -> imp
                 }}).collect_view();
                 view! {
                     <section class="cat-group">
-                        <h2 class="list-heading">
-                            <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&name))>{crate::ui::category_icon(&name)}</span>
-                            {name}
-                            <span class="count">{n}</span>
-                        </h2>
+                        {show_top.then(|| view! {
+                            <h2 class="list-heading">
+                                <span class="area-icon" aria-hidden="true" style=format!("--c:{}", crate::ui::area_color(&name))>{crate::ui::category_icon(&name)}</span>
+                                {name.clone()}
+                                <span class="count">{n}</span>
+                            </h2>
+                        })}
                         {direct_view}
                         {subs_view}
                     </section>
                 }
-            }).collect_view()}
+            }).collect_view()})}
         </Show>
     }
 }
