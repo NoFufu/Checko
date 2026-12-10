@@ -118,6 +118,11 @@ fn DetailBody(task: Task) -> impl IntoView {
         ("Nächste Woche", Some(next_monday)),
     ];
 
+    let has_extra = task.room.as_deref().is_some_and(|r| !r.is_empty())
+        || !task.tech.is_empty()
+        || task.ready.is_some()
+        || task.end_time.is_some()
+        || !task.images.is_empty();
     view! {
         <div class="drawer-head">
             <button
@@ -373,6 +378,8 @@ fn DetailBody(task: Task) -> impl IntoView {
             </form>
         </section>
 
+        <details class="drawer-more" open=has_extra>
+        <summary>"Raum, Technik, Screenshot"</summary>
         {(is_appt || task.room.is_some() || !task.tech.is_empty()).then(|| {
             let ready = task.ready.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
             let end = task.end_time.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
@@ -457,6 +464,7 @@ fn DetailBody(task: Task) -> impl IntoView {
         <section class="drawer-section">
             <ShotSection id=id images=task.images.clone() />
         </section>
+        </details>
 
         <section class="drawer-section">
             <h3 class="drawer-label">"Notizen"</h3>

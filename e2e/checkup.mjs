@@ -150,7 +150,7 @@ async function main() {
       const row = page.locator('.task-row', { hasText: 'Zahnarzt' });
       await row.waitFor();
       expect((await row.locator('.appt-time').innerText()).includes('14:00'), 'Uhrzeit 14:00 fehlt im Termin-Block');
-      expect(await page.locator('.cat-group', { hasText: 'Gesundheit' }).locator('.task-row', { hasText: 'Zahnarzt' }).count(), 'Termin steht nicht unter Kategorie Gesundheit');
+      expect(await row.locator('.chip, .cat-chip', { hasText: 'Gesundheit' }).count(), 'Termin zeigt nicht die Kategorie Gesundheit');
     });
 
     await flow('To-do anlegen und abhaken', async () => {

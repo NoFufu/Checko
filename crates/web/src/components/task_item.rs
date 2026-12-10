@@ -254,6 +254,7 @@ pub fn TaskItem(
                                 </svg>
                             </button>
                         })}
+                        {(priority != checko_core::Priority::P4).then(|| view! {
                         <button
                             type="button"
                             class=priority_class(priority)
@@ -262,6 +263,7 @@ pub fn TaskItem(
                             disabled=done
                             on:click=move |e| { e.stop_propagation(); store.set_priority(id, next_priority(priority)) }
                         ></button>
+                        })}
                         <button
                             type="button"
                             class="row-btn row-trash"

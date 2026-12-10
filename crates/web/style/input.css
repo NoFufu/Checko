@@ -2012,3 +2012,26 @@ button.cal-num:focus-visible { outline: 2px solid var(--green); outline-offset: 
 body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; background: var(--accent); z-index: 60; pointer-events: none; }
 .space-badge { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--accent-text); margin-right: auto; margin-left: 0.6rem; }
 .space-badge::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--accent); }
+
+/* Ruhige Aufgabenliste (Dez. 2026): eine Spalte, flache Zeilen, Überschriften nur einmal */
+.task-columns { grid-template-columns: minmax(0, 1fr) !important; }
+.task-col { max-width: 52rem; }
+.task-col .list-panel { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; backdrop-filter: none; }
+.task-col .task-list { gap: 0; }
+.task-col .task-row { border-radius: 0; border: 0; border-bottom: 1px solid var(--line, rgb(128 128 128 / 0.18)); box-shadow: none; background: none; }
+.task-col .task-row:last-child { border-bottom: 0; }
+.task-col .task-row:hover, .task-col .task-row.selected { background: var(--panel-soft); }
+.cat-sub { margin-left: 0; }
+.cat-group { margin-bottom: 0.2rem; }
+.cat-group > .list-heading { font-size: 1.05rem; }
+.sub-heading { margin: 1.1rem 0 0.15rem 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em; color: var(--muted); }
+.sub-heading .count, .list-heading .count { font-weight: 600; }
+.list-heading-main { margin-top: 1.8rem; font-size: 0.8rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
+.filter-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--line, rgb(128 128 128 / 0.3)); background: var(--panel-soft); color: var(--text); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.filter-pill:hover { border-color: var(--accent); }
+.drawer-more { margin-top: 0.6rem; border-top: 1px solid var(--line, rgb(128 128 128 / 0.18)); }
+.drawer-more > summary { cursor: pointer; padding: 0.8rem 0 0.2rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); list-style: none; }
+.drawer-more > summary::-webkit-details-marker { display: none; }
+.drawer-more > summary::before { content: "›"; display: inline-block; margin-right: 0.4rem; transition: transform 0.15s; }
+.drawer-more[open] > summary::before { transform: rotate(90deg); }
+.drawer-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
