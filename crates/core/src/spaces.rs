@@ -158,7 +158,14 @@ pub fn group_by_category<'a>(
         .collect();
     let mut rest = Vec::new();
     for t in tasks {
-        let Some(cat) = t.categories().first().map(|c| c.to_string()) else {
+        // the most specific category wins: a task tagged "Arbeit" and "IHK"
+        // belongs under IHK, not directly under Arbeit
+        let cats = t.categories();
+        let pick = cats
+            .iter()
+            .find(|c| !same(profile.top_level(c), c))
+            .or_else(|| cats.first());
+        let Some(cat) = pick.map(|c| c.to_string()) else {
             rest.push(t);
             continue;
         };
@@ -286,6 +293,18 @@ mod tests {
         assert_eq!(subs, vec![("IHK", 2), ("Zugänge", 1)]);
         assert_eq!(g[0].count(), 4);
         assert_eq!(g[1].name, "Ohne Kategorie");
+    }
+
+    #[test]
+    fn grouping_prefers_most_specific_category() {
+        let p = profile();
+        let mut t = task(Some("Arbeit"));
+        t.tags.push("IHK".into());
+        let tops = vec!["Arbeit".to_string()];
+        let cats = vec!["IHK".to_string()];
+        let g = group_by_category(vec![&t], &p, &tops, &cats);
+        assert_eq!(g[0].direct.len(), 0);
+        assert_eq!(g[0].subs[0].0, "IHK");
     }
 
     #[test]
