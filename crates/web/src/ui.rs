@@ -109,16 +109,18 @@ pub fn default_category_icon(name: &str) -> String {
         (&["zugänge", "zugang", "passwörter", "login"], "key"),
         (&["technik", "computer", "pc"], "computer"),
         (&["sonstiges", "allgemein"], "folder"),
+        (&["freizeit", "hobby", "hobbys", "spiele"], "game"),
+        (&["musik"], "music"),
+        (&["haustier", "haustiere", "tiere"], "pet"),
+        (&["mail", "mails", "post"], "mail"),
+        (&["termine"], "calendar"),
     ];
     for (names, icon) in pick {
         if names.contains(&n.as_str()) {
             return format!("i:{icon}");
         }
     }
-    name.chars()
-        .next()
-        .map(|c| c.to_uppercase().collect())
-        .unwrap_or_default()
+    "i:tag".to_string()
 }
 
 /// True on devices with a mouse/trackpad. Drag & drop is only enabled there,
