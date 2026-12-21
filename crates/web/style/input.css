@@ -2035,3 +2035,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; bac
 .drawer-more > summary::before { content: "›"; display: inline-block; margin-right: 0.4rem; transition: transform 0.15s; }
 .drawer-more[open] > summary::before { transform: rotate(90deg); }
 .drawer-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Politur (Dez. 2026): Fortschritt bündig mit „Heute zu tun“, wenn „Demnächst“ fehlt ---------- */
+.dash-grid .dash-side > .play-zone:first-child { margin-top: 0; }
+/* Detail-Fuß: Knöpfe umbrechen statt aus dem Seitenfenster zu laufen */
+.drawer-foot { flex-wrap: wrap; justify-content: flex-start; gap: 0.5rem; }
+.drawer-foot > span { flex: 1 0 100%; }
+/* Handy: Tab-Leiste deckend, damit nichts durchscheint; Abstand unter dem Eingabefeld */
+@media (max-width: 639px) {
+  .sidebar { background: var(--panel) !important; backdrop-filter: none !important; }
+  .task-columns { margin-top: 1rem; }
+}

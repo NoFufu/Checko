@@ -254,6 +254,15 @@ pub fn TaskItem(
                                 </svg>
                             </button>
                         })}
+                        <button
+                            type="button"
+                            class="row-btn row-trash"
+                            title="In den Papierkorb"
+                            aria-label="In den Papierkorb"
+                            on:click=move |e| { e.stop_propagation(); store.trash(id) }
+                        >
+                            <Icon glyph=Glyph::Trash size=16 />
+                        </button>
                         {(priority != checko_core::Priority::P4).then(|| view! {
                         <button
                             type="button"
@@ -264,15 +273,6 @@ pub fn TaskItem(
                             on:click=move |e| { e.stop_propagation(); store.set_priority(id, next_priority(priority)) }
                         ></button>
                         })}
-                        <button
-                            type="button"
-                            class="row-btn row-trash"
-                            title="In den Papierkorb"
-                            aria-label="In den Papierkorb"
-                            on:click=move |e| { e.stop_propagation(); store.trash(id) }
-                        >
-                            <Icon glyph=Glyph::Trash size=16 />
-                        </button>
                     }
                         .into_any()
                 }}
