@@ -441,7 +441,7 @@ impl Sync {
                     .send()
                     .await
                     .map_err(|_| {
-                        "Server nicht erreichbar – neuer Versuch in 30 Sekunden.".to_string()
+                        "Server nicht erreichbar – neuer Versuch in 30 Sekunden".to_string()
                     })?;
                 if resp.status() == 401 {
                     return Err("Bitte neu anmelden.".to_string());
