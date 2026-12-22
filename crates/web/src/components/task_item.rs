@@ -103,6 +103,8 @@ pub fn TaskItem(
         .categories()
         .into_iter()
         .filter(|c| !hide_cats.iter().any(|h| h.eq_ignore_ascii_case(c)))
+        // the Bereich itself is already chosen at the top
+        .filter(|c| !c.eq_ignore_ascii_case(&store.space.get_untracked()))
         .map(str::to_string)
         .collect();
     let (steps_done, steps_total) = task.step_progress();

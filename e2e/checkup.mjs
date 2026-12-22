@@ -65,6 +65,18 @@ async function nav(page, label) {
   await page.waitForTimeout(400);
 }
 
+// Geplant und Papierkorb stecken im ⋯-Menü
+async function moreView(page, label) {
+  await page.locator('button[aria-label="Weitere Ansichten"]').click();
+  await page.locator('.pop-item', { hasText: label }).click();
+}
+
+// die Kategorien in der Seitenleiste sind anfangs eingeklappt
+async function openCategories(page) {
+  const head = page.locator('.group-head').first();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+}
+
 async function flow(name, fn) {
   const t0 = Date.now();
   try {
@@ -218,7 +230,7 @@ async function main() {
       await input.fill('Checkup geplant übermorgen');
       await input.press('Enter');
       await page.waitForTimeout(300);
-      await page.locator('.segment', { hasText: 'Geplant' }).click();
+      await moreView(page, 'Geplant');
       const group = page.locator('.plan-group', { hasText: 'Checkup geplant' });
       await group.waitFor();
       const head = await group.locator('.list-heading').innerText();
@@ -286,7 +298,7 @@ async function main() {
       expect(await page.locator('.task-row', { hasText: 'Checkup Bericht' }).count() === 0, 'Arbeit-Aufgabe in Privat sichtbar');
       await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
       await page.locator('.task-row', { hasText: 'Checkup Bericht' }).first().waitFor();
-      await page.locator('.segment', { hasText: 'Geplant' }).first().click();
+      await moreView(page, 'Geplant');
       await page.locator('.segment.active', { hasText: 'Geplant' }).waitFor();
       await page.locator('.segment', { hasText: 'Offen' }).click();
       await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
@@ -309,6 +321,21 @@ async function main() {
       await page.locator('.dialog .space-badge', { hasText: 'Arbeit' }).waitFor();
       await page.keyboard.press('Escape');
       await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
+    });
+
+    await flow('Heute: „Ohne Datum“ und Hinweis auf den anderen Bereich', async () => {
+      await nav(page, 'Aufgaben');
+      await page.locator('.space-switch button:visible', { hasText: 'Privat' }).click();
+      const input = page.locator('.task-form input').first();
+      await input.fill('Checkup ohne Datum');
+      await input.press('Enter');
+      await page.waitForTimeout(300);
+      await nav(page, 'Heute');
+      await page.locator('.today-sub', { hasText: 'Ohne Datum' }).waitFor();
+      await page.locator('.dash-main .task-row', { hasText: 'Checkup ohne Datum' }).waitFor();
+      await page.locator('.space-switch button:visible', { hasText: 'Arbeit' }).click();
+      await page.locator('.hero-elsewhere button', { hasText: 'offen in Privat' }).click();
+      await page.locator('.dash-main .task-row', { hasText: 'Checkup ohne Datum' }).waitFor();
     });
 
     await flow('Fortschritt: Ring zeigt heute erledigt / Tagesziel', async () => {
@@ -506,6 +533,7 @@ async function main() {
       await row.locator('.emoji-pick[aria-label="Symbol idea"]').click();
       await row.locator('.color-pick').nth(1).click();
       await row.locator('.style-pop button', { hasText: 'Fertig' }).click();
+      await openCategories(page);
       await page.locator('.folder-link', { hasText: 'Zuhause' }).locator('.cat-icon svg.ion').waitFor();
       await page.locator('.settings-tabs .segment', { hasText: 'Darstellung' }).click();
       await page.locator('label.switch').click();
@@ -559,6 +587,7 @@ async function main() {
       await page.locator('.topbar a[aria-label="Einstellungen"]').first().click(); await page.waitForTimeout(300);
       await page.locator('.settings-tabs .segment', { hasText: 'Bereiche' }).click();
       await page.locator('input[aria-label="Neue Überkategorie"]').fill('Checkup-Gruppe'); await page.keyboard.press('Enter');
+      await openCategories(page);
       await page.locator('.folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.cat-group-link', { hasText: 'Checkup-Gruppe' }));
       await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).waitFor({ timeout: 3000 });
       await page.locator('.cat-group .folder-link', { hasText: 'Gesundheit' }).dragTo(page.locator('.group-head').first());

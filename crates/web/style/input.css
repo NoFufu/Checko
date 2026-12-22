@@ -2046,3 +2046,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; bac
   .sidebar { background: var(--panel) !important; backdrop-filter: none !important; }
   .task-columns { margin-top: 1rem; }
 }
+
+/* Heute: Überfällig / Heute / Ohne Datum, Hinweis auf den anderen Bereich */
+.today-sub { display: flex; align-items: center; gap: 0.45rem; margin: 0.9rem 0 0.2rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.today-sub.overdue { color: var(--danger, #b4472a); }
+.hero-elsewhere { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; }
+.hero-elsewhere:empty { display: none; }
+.views-more { margin-right: auto; }
+.views-more .pop-item { display: flex; justify-content: space-between; gap: 1.5rem; width: 100%; }
