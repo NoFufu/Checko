@@ -121,6 +121,7 @@ pub async fn subscribe(
     .bind(req.tz.clamp(-14 * 60, 14 * 60))
     .execute(&s.db)
     .await?;
+    crate::data_changed();
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -153,6 +154,7 @@ pub fn spawn_scheduler(state: Shared) {
         let http = push_client();
         let mut tick = tokio::time::interval(Duration::from_secs(60));
         let mut rounds: u64 = 0;
+        let mut cache: Option<Cached> = None;
         // Render gives the service its own public address. Calling it every
         // ~10 minutes counts as a visit, so the free server does not fall asleep
         // (asleep it could not send any reminders).
@@ -166,7 +168,7 @@ pub fn spawn_scheduler(state: Shared) {
                     .send()
                     .await;
             }
-            if let Err(e) = send_due(&state, &http).await {
+            if let Err(e) = send_due(&state, &http, &mut cache).await {
                 eprintln!("push: {e}");
             }
             rounds += 1;
@@ -262,21 +264,24 @@ async fn send_test(s: &Shared, user: Uuid) -> Result<String, ApiError> {
     Ok(lines.join("\n"))
 }
 
-async fn send_due(
+/// Everything the planner needs per user, kept in memory between minutes.
+struct Cached {
+    version: u64,
+    users: Vec<(Uuid, i32, Vec<checko_core::Task>, Vec<checko_core::Event>)>,
+}
+
+async fn load_cache(
     state: &Arc<crate::AppState>,
-    http: &reqwest::Client,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    use checko_core::{reminders_between, Event, Task};
+    version: u64,
+) -> Result<Cached, Box<dyn std::error::Error + Send + Sync>> {
+    use checko_core::{Event, Task};
     let users = sqlx::query("SELECT user_id, max(tz) AS tz FROM push_subs GROUP BY user_id")
         .fetch_all(&state.db)
         .await?;
+    let mut out = Vec::new();
     for u in users {
         let user: Uuid = u.get("user_id");
         let tz: i32 = u.get("tz");
-        let now = (Utc::now() + chrono::Duration::minutes(tz as i64)).naive_utc();
-        // 60 minutes back: nothing is lost if the free server was briefly asleep;
-        // push_sent makes sure every reminder goes out only once.
-        let after = now - chrono::Duration::minutes(60);
         let rows: Vec<(String, Value)> = sqlx::query(
             "SELECT kind, data FROM records WHERE user_id = $1 AND data IS NOT NULL AND kind IN ('task','event')",
         )
@@ -286,9 +291,41 @@ async fn send_due(
         .into_iter()
         .map(|r| (r.get("kind"), r.get("data")))
         .collect();
-        let tasks: Vec<Task> = records(&rows, "task");
-        let events: Vec<Event> = records(&rows, "event");
-        let due = reminders_between(&events, &tasks, after, now);
+        out.push((
+            user,
+            tz,
+            records::<Task>(&rows, "task"),
+            records::<Event>(&rows, "event"),
+        ));
+    }
+    Ok(Cached {
+        version,
+        users: out,
+    })
+}
+
+async fn send_due(
+    state: &Arc<crate::AppState>,
+    http: &reqwest::Client,
+    cache: &mut Option<Cached>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use checko_core::reminders_between;
+    // Ask the database only when something changed (or the push list may have):
+    // this lets the free database sleep instead of being woken every minute.
+    let version = crate::data_version();
+    if cache.as_ref().is_none_or(|c| c.version != version) {
+        *cache = Some(load_cache(state, version).await?);
+    }
+    let Some(cached) = cache.as_ref() else {
+        return Ok(());
+    };
+    for (user, tz, tasks, events) in &cached.users {
+        let (user, tz) = (*user, *tz);
+        let now = (Utc::now() + chrono::Duration::minutes(tz as i64)).naive_utc();
+        // 60 minutes back: nothing is lost if the free server was briefly asleep;
+        // push_sent makes sure every reminder goes out only once.
+        let after = now - chrono::Duration::minutes(60);
+        let due = reminders_between(events, tasks, after, now);
         if due.is_empty() {
             continue;
         }

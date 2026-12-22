@@ -50,6 +50,19 @@ struct AppState {
 
 type Shared = Arc<AppState>;
 
+/// Counts every change to the stored data. The reminder planner keeps its own
+/// copy and only asks the database again when this number moved, so the free
+/// database can fall asleep between visits (its monthly compute time is limited).
+static DATA_VERSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+pub(crate) fn data_changed() {
+    DATA_VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn data_version() -> u64 {
+    DATA_VERSION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 struct ApiError(StatusCode, &'static str);
 
 impl IntoResponse for ApiError {
@@ -290,6 +303,9 @@ async fn sync(
         .await?;
     }
     tx.commit().await?;
+    if !req.changes.is_empty() {
+        data_changed();
+    }
 
     let rows = sqlx::query(
         "SELECT kind, id, updated_at, data, seq FROM records WHERE user_id = $1 AND seq > $2 ORDER BY seq",
@@ -387,6 +403,7 @@ async fn inbox(
     .bind(data)
     .execute(&s.db)
     .await?;
+    data_changed();
     Ok(Json(InboxResponse {
         id,
         existing: false,
@@ -604,9 +621,10 @@ async fn feed(
         .into_response())
 }
 
-async fn health(State(s): State<Shared>) -> Result<&'static str, ApiError> {
-    sqlx::query("SELECT 1").execute(&s.db).await?;
-    Ok("ok")
+/// No database query on purpose: the server pings itself here, and a query
+/// would keep the free database awake around the clock.
+async fn health() -> &'static str {
+    "ok"
 }
 
 fn cors() -> CorsLayer {
