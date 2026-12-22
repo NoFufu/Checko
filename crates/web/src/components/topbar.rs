@@ -19,12 +19,12 @@ pub fn Topbar() -> impl IntoView {
                     </a>
                     <button
                         type="button"
-                        class="btn btn-primary"
-                        title="Schnell hinzufügen (Strg K)"
+                        class="btn btn-outline"
+                        title="Mit Datum, Erinnerung und Wiederholung (Strg K)"
                         on:click=move |_| crate::store::Store::get().quick_add_open.set(true)
                     >
                         <Icon glyph=Glyph::Add size=16 />
-                        "Neu"
+                        "Neu mit Details"
                     </button>
                 </div>
             </header>

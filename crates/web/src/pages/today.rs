@@ -1,4 +1,4 @@
-use checko_core::{level_for_xp, today_tasks};
+use checko_core::{level_for_xp, open_tasks, open_todos, today_tasks};
 use chrono::Datelike;
 use leptos::prelude::*;
 
@@ -79,6 +79,51 @@ pub fn TodayPage() -> impl IntoView {
             .filter(|t| !t.is_appointment())
             .collect::<Vec<_>>()
     };
+    let overdue_todos = move || {
+        let d = today();
+        today_todos()
+            .into_iter()
+            .filter(|t| t.is_overdue(d))
+            .collect::<Vec<_>>()
+    };
+    let due_todos = move || {
+        let d = today();
+        today_todos()
+            .into_iter()
+            .filter(|t| !t.is_overdue(d))
+            .collect::<Vec<_>>()
+    };
+    // open to-dos without a date: they would never show up otherwise
+    let undated_todos = move || {
+        let d = today();
+        store.tasks.with(|t| {
+            open_todos(t, None)
+                .into_iter()
+                .filter(|t| t.due.is_none() && store.in_space(t))
+                .filter(|t| t.status != checko_core::TaskStatus::InProgress && !t.in_my_day(d))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    // what is still open in the other Bereich(e)
+    let elsewhere = move || {
+        let sp = space.get();
+        store.tasks.with(|ts| {
+            store.profile.with(|p| {
+                p.space_names()
+                    .into_iter()
+                    .filter(|n| !n.eq_ignore_ascii_case(&sp))
+                    .filter_map(|name| {
+                        let n = open_tasks(ts, None)
+                            .into_iter()
+                            .filter(|t| !t.is_mail() && p.task_space(t).eq_ignore_ascii_case(&name))
+                            .count();
+                        (n > 0).then_some((name, n))
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+    };
     let progress = move || store.profile.with(|p| level_for_xp(p.xp));
     let show_progress = RwSignal::new(false);
 
@@ -105,8 +150,22 @@ pub fn TodayPage() -> impl IntoView {
                     <p class="hero-count" aria-live="polite">
                         {move || {
                             let (done, open) = counts();
-                            (done + open > 0).then(|| format!("{done} von {} erledigt", done + open))
+                            (done + open > 0).then(|| format!("{done} von {} für heute erledigt", done + open))
                         }}
+                    </p>
+                    <p class="hero-elsewhere">
+                        {move || elsewhere().into_iter().map(|(name, n)| {
+                            let pick = name.clone();
+                            view! {
+                                <button type="button" class="filter-pill" on:click=move |_| {
+                                    store.cal_both.set(false);
+                                    store.space.set(pick.clone());
+                                }>
+                                    {format!("{n} offen in {name}")}
+                                    <span aria-hidden="true">"→"</span>
+                                </button>
+                            }
+                        }).collect_view()}
                     </p>
                 </div>
                 <HeroUpcoming />
@@ -144,9 +203,34 @@ pub fn TodayPage() -> impl IntoView {
                                 </div>
                             }
                         >
-                            <ul class="task-list mt-2">
+                            <Show when=move || !overdue_todos().is_empty()>
+                                <h3 class="today-sub overdue">"Überfällig" <span class="count">{move || overdue_todos().len()}</span></h3>
+                                <ul class="task-list">
+                                    <For
+                                        each=overdue_todos
+                                        key=|t| (t.meta.id, t.meta.updated_at)
+                                        children=|t| view! { <TaskItem task=t /> }
+                                    />
+                                </ul>
+                            </Show>
+                            <Show when=move || !due_todos().is_empty()>
+                                <Show when=move || !overdue_todos().is_empty()>
+                                    <h3 class="today-sub">"Heute" <span class="count">{move || due_todos().len()}</span></h3>
+                                </Show>
+                                <ul class="task-list mt-2">
+                                    <For
+                                        each=due_todos
+                                        key=|t| (t.meta.id, t.meta.updated_at)
+                                        children=|t| view! { <TaskItem task=t /> }
+                                    />
+                                </ul>
+                            </Show>
+                        </Show>
+                        <Show when=move || !undated_todos().is_empty()>
+                            <h3 class="today-sub">"Ohne Datum" <span class="count">{move || undated_todos().len()}</span></h3>
+                            <ul class="task-list">
                                 <For
-                                    each=today_todos
+                                    each=undated_todos
                                     key=|t| (t.meta.id, t.meta.updated_at)
                                     children=|t| view! { <TaskItem task=t /> }
                                 />
@@ -251,7 +335,7 @@ fn ProgressCard() -> impl IntoView {
     view! {
         <section class="panel progress-card">
             <div class="goal-ring" class:reached=reached role="img"
-                aria-label=move || format!("Heute {} von {} Aufgaben erledigt", done_today(), goal())>
+                aria-label=move || format!("Tagesziel: heute {} von {} Aufgaben erledigt", done_today(), goal())>
                 <svg viewBox="0 0 110 110" width="110" height="110" aria-hidden="true">
                     <circle class="ring-bg" cx="55" cy="55" r=RING_R fill="none" stroke-width="10" />
                     <circle class="ring-fg" cx="55" cy="55" r=RING_R fill="none" stroke-width="10" stroke-linecap="round"
@@ -259,7 +343,7 @@ fn ProgressCard() -> impl IntoView {
                 </svg>
                 <span class="ring-text">
                     <span class="ring-num">{move || format!("{}/{}", done_today(), goal())}</span>
-                    <span class="ring-sub">"heute"</span>
+                    <span class="ring-sub">"Tagesziel"</span>
                 </span>
             </div>
             <div class="heat-side" on:mouseleave=move |_| hover.set(None)>
@@ -319,7 +403,9 @@ fn EventRow(item: checko_core::CalendarItem) -> impl IntoView {
                     </span>
                     {item.repeats.then(|| view! { <span class="meta-item" title="Wiederholt sich"><Icon glyph=Glyph::Repeat size=13 /></span> })}
                     {item.remind.is_some().then(|| view! { <span class="meta-item" title="Erinnerung an"><Icon glyph=Glyph::Bell size=13 /></span> })}
-                    {item.category.clone().map(|c| view! { <crate::components::task_item::CategoryChip name=c /> })}
+                    {item.category.clone()
+                        .filter(|c| !c.eq_ignore_ascii_case(&store.space.get_untracked()))
+                        .map(|c| view! { <crate::components::task_item::CategoryChip name=c /> })}
                 </div>
             </div>
         </li>

@@ -138,7 +138,7 @@ fn nav_link(it: &'static Item, store: Store) -> impl IntoView {
 }
 
 const OPEN_KEY: &str = "checko-sidebar-open";
-const GROUP_KEY: &str = "checko-sidebar-categories-open";
+const GROUP_KEY: &str = "checko-sidebar-categories-open-v2";
 
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -166,7 +166,7 @@ fn save_flag(key: &str, value: bool) {
 pub fn Sidebar() -> impl IntoView {
     let store = Store::get();
     let open = RwSignal::new(load_flag(OPEN_KEY, true));
-    let cats_open = RwSignal::new(load_flag(GROUP_KEY, true));
+    let cats_open = RwSignal::new(load_flag(GROUP_KEY, false));
     let cats_over = RwSignal::new(false);
     Effect::new(move |_| save_flag(OPEN_KEY, open.get()));
     Effect::new(move |_| save_flag(GROUP_KEY, cats_open.get()));
@@ -255,6 +255,7 @@ pub fn Sidebar() -> impl IntoView {
                                     .zip(&parent_of)
                                     .filter(|(a, p)| {
                                         p.is_none()
+                                            && !a.eq_ignore_ascii_case(&sp)
                                             && !all_groups.iter().any(|g| g.eq_ignore_ascii_case(a))
                                             && store.profile.with(|pr| pr.space_for_top(a).eq_ignore_ascii_case(&sp))
                                     })
@@ -270,7 +271,13 @@ pub fn Sidebar() -> impl IntoView {
                                             .filter(|(a, p)| p.as_deref() == Some(g.as_str()) && !a.eq_ignore_ascii_case(&g))
                                             .map(|(a, _)| a.clone())
                                             .collect();
-                                        view! { <CategoryGroup name=g items=inside /> }
+                                        // the group named like the Bereich is not
+                                        // shown again: its categories stand directly
+                                        if g.eq_ignore_ascii_case(&sp) {
+                                            inside.into_iter().map(|n| view! { <CategoryLink name=n /> }).collect_view().into_any()
+                                        } else {
+                                            view! { <CategoryGroup name=g items=inside /> }.into_any()
+                                        }
                                     })
                                     .collect_view();
                                 view! { {grouped} {loose} }

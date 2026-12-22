@@ -6,6 +6,7 @@ use leptos::prelude::*;
 use leptos_router::hooks::use_query_map;
 
 use crate::components::ui::alert_dialog::AlertDialog;
+use crate::components::ui::popover::{Popover, PopoverContent};
 use crate::components::{
     icon::{Glyph, Icon},
     sortable,
@@ -82,6 +83,7 @@ pub fn TasksPage() -> impl IntoView {
     };
     let planned_count = move || planned().iter().map(|(_, v)| v.len()).sum::<usize>();
     let confirm_empty = RwSignal::new(false);
+    let more_open = RwSignal::new(false);
     let trash_count = move || store.tasks.with(|t| trashed_tasks(t).len());
 
     let list = move || {
@@ -179,9 +181,32 @@ pub fn TasksPage() -> impl IntoView {
             <div class="toolbar">
                 <div class="segmented" role="tablist" aria-label="Ansicht">
                     {tab(View::Open, "Offen", Box::new(open_count))}
-                    {tab(View::Planned, "Geplant", Box::new(planned_count))}
                     {tab(View::Done, "Erledigt", Box::new(done_count))}
-                    {tab(View::Trash, "Papierkorb", Box::new(trash_count))}
+                    // the rarely used views only show up while open
+                    {move || match view_tab.get() {
+                        View::Planned => Some(tab(View::Planned, "Geplant", Box::new(planned_count))),
+                        View::Trash => Some(tab(View::Trash, "Papierkorb", Box::new(trash_count))),
+                        _ => None,
+                    }}
+                </div>
+                <div class="views-more">
+                    <Popover open=more_open>
+                        <button type="button" class="btn-icon" aria-haspopup="menu" aria-label="Weitere Ansichten" title="Weitere Ansichten"
+                            aria-expanded=move || more_open.get().to_string()
+                            on:click=move |_| more_open.update(|o| *o = !*o)>
+                            "⋯"
+                        </button>
+                        <PopoverContent label="Weitere Ansichten" align_end=true>
+                            <ul class="pop-list" role="menu">
+                                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| { view_tab.set(View::Planned); more_open.set(false); }>
+                                    "Geplant" <span class="count">{planned_count}</span>
+                                </button></li>
+                                <li role="none"><button type="button" role="menuitem" class="pop-item" on:click=move |_| { view_tab.set(View::Trash); more_open.set(false); }>
+                                    "Papierkorb" <span class="count">{trash_count}</span>
+                                </button></li>
+                            </ul>
+                        </PopoverContent>
+                    </Popover>
                 </div>
                 <Show when=move || view_tab.get() != View::Trash>
                     <Show when=move || area.get().is_some()>
