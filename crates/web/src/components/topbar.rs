@@ -87,7 +87,7 @@ pub fn SyncBanner() -> impl IntoView {
             // offline is no error: the grey offline note says it
             crate::sync::SyncStatus::Error(e) if super::status_banner::online() => Some(view! {
                 <div class="sync-banner" role="alert">
-                    <span>"Sync klappt gerade nicht: " {e} ". Deine Änderungen bleiben auf diesem Gerät."</span>
+                    <span>"Sync klappt gerade nicht: " {e.trim_end_matches('.').to_string()} ". Deine Änderungen bleiben auf diesem Gerät."</span>
                     <button type="button" class="btn btn-outline" on:click=move |_| sync.run(crate::store::Store::get())>"Nochmal versuchen"</button>
                 </div>
             }),
