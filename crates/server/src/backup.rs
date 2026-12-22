@@ -53,7 +53,7 @@ async fn snapshot(db: &PgPool, user: Uuid, kind: &str) -> Result<Option<i64>, sq
 async fn prune(db: &PgPool, user: Uuid) -> Result<(), sqlx::Error> {
     sqlx::query(
         "DELETE FROM backups WHERE user_id = $1 AND (
-            (kind = 'auto' AND created_at < now() - interval '14 days')
+            (kind = 'auto' AND created_at < now() - interval '7 days')
             OR (kind <> 'auto' AND id NOT IN (
                 SELECT id FROM backups WHERE user_id = $1 AND kind <> 'auto'
                 ORDER BY created_at DESC LIMIT 5)))",
@@ -129,6 +129,7 @@ pub async fn restore(
     .bind(id)
     .execute(&s.db)
     .await?;
+    crate::data_changed();
     prune(&s.db, user).await?;
     Ok(Json(done.rows_affected() as i64))
 }
@@ -136,7 +137,7 @@ pub async fn restore(
 /// Once an hour: every user without a daily backup from the last 20 hours gets one.
 pub fn spawn_daily(state: Shared) {
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(Duration::from_secs(3600));
+        let mut tick = tokio::time::interval(Duration::from_secs(6 * 3600));
         loop {
             tick.tick().await;
             if let Err(e) = run_daily(&state.db).await {
